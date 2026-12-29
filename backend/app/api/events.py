@@ -3,12 +3,13 @@ from fastapi import APIRouter, HTTPException, Depends, Request, UploadFile, File
 from fastapi.responses import FileResponse
 from app.schemas import EventCreate, EventUpdate, Event, SchoolCreate, SchoolUpdate, School
 from app.core.database import execute_query, execute_query_one
-from app.auth.roles import RoleChecker
-from app.auth.dependencies import get_current_user, get_current_user_optional
+from app.auth.roles import RoleChecker, require_school_member
+from app.auth.dependencies import get_current_user
 from app.core.tenant_resolution import get_tenant_feature
 from app.core.storage import save_resource, get_resource_path, delete_resource as storage_delete
 
-router = APIRouter()
+# Every event route, including lists and files, is only for logged-in people of the school.
+router = APIRouter(dependencies=[Depends(require_school_member)])
 
 # Max file size 50MB for prototype
 MAX_ATTACHMENT_SIZE = 50 * 1024 * 1024
@@ -305,35 +306,28 @@ def _check_event_resources_feature(request: Request):
         raise HTTPException(status_code=403, detail="Event resources are disabled for this tenant")
 
 
-def _user_can_upload(request: Request, user: dict) -> bool:
-    role = user.get("role") or ""
-    return role in ("admin", "event_organizer", "event_owner")
-
-
 def _user_is_registered(user_id: str, event_id: str) -> bool:
     if not user_id:
         return False
-    # Student: s.auth_user_id = user_id. Parent: p.id = user_id (parent id is auth user id)
+    # Student: by login account, or by id for students added at first login. Parent: through their child.
     r = execute_query_one(
         """SELECT 1 FROM campus_circle.event_registrations er
            JOIN campus_circle.students s ON er.student_id = s.id
            WHERE er.event_id = %s
-             AND (s.auth_user_id = %s
+             AND (s.auth_user_id = %s OR s.id = %s
                   OR EXISTS (SELECT 1 FROM campus_circle.parent_students ps
                              WHERE ps.student_id = s.id AND ps.parent_id = %s))""",
-        (event_id, user_id, user_id),
+        (event_id, user_id, user_id, user_id),
     )
     return bool(r)
 
 
-def _can_access_resource(res: dict, request: Request, user: dict | None) -> bool:
+def _can_access_resource(res: dict, user: dict, role: str) -> bool:
+    """`role` is the user's role in this school. "public" means everyone at the school."""
     vis = res.get("visibility", "participants")
     if vis == "public":
         return True
-    if not user:
-        return False
     user_id = user.get("sub") or user.get("id")
-    role = user.get("role") or ""
     if role in ("admin", "event_organizer", "event_owner"):
         return True
     if vis == "participants":
@@ -353,8 +347,6 @@ async def upload_resource(
 ):
     """Upload a resource (document, media, agreement) for an event. Agreements category forces visibility=private."""
     _check_event_resources_feature(request)
-    if not _user_can_upload(request, current_user):
-        raise HTTPException(status_code=403, detail="Not authorized to upload")
     try:
         uuid_mod.UUID(event_id)
     except ValueError:
@@ -378,7 +370,8 @@ async def upload_resource(
     execute_query(
         """INSERT INTO campus_circle.event_resources
            (event_id, category, visibility, storage_path, filename, mime_type, size_bytes, created_by)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+           VALUES (%s, %s, %s, %s, %s, %s, %s,
+                   (SELECT id FROM campus_circle_auth.users WHERE id = %s))""",  # a super admin has no row there
         (event_id, category, visibility, storage_path, file.filename or "file", file.content_type, len(content), user_id),
     )
     row = execute_query_one(
@@ -394,7 +387,8 @@ async def upload_resource(
 async def list_resources(
     event_id: str,
     request: Request,
-    _user: dict | None = Depends(get_current_user_optional),
+    user: dict = Depends(get_current_user),
+    role: str = Depends(require_school_member),
 ):
     """List resources for an event. Returns only those the user can access (by visibility)."""
     _check_event_resources_feature(request)
@@ -410,11 +404,10 @@ async def list_resources(
            FROM campus_circle.event_resources WHERE event_id = %s ORDER BY category, filename""",
         (event_id,),
     )
-    user = _user
     out = []
     for r in rows:
         d = dict(r)
-        if _can_access_resource(d, request, user):
+        if _can_access_resource(d, user, role):
             d["id"] = str(d["id"])
             d["event_id"] = str(d["event_id"])
             if d.get("created_at") and hasattr(d["created_at"], "isoformat"):
@@ -428,7 +421,8 @@ async def download_resource(
     event_id: str,
     resource_id: str,
     request: Request,
-    _user: dict | None = Depends(get_current_user_optional),
+    user: dict = Depends(get_current_user),
+    role: str = Depends(require_school_member),
 ):
     """Download a resource. Access controlled by visibility."""
     _check_event_resources_feature(request)
@@ -445,8 +439,7 @@ async def download_resource(
     if not row:
         raise HTTPException(status_code=404, detail="Resource not found")
     d = dict(row)
-    user = _user
-    if not _can_access_resource(d, request, user):
+    if not _can_access_resource(d, user, role):
         raise HTTPException(status_code=403, detail="Access denied")
     path = get_resource_path(d["storage_path"])
     if not path or not path.exists():

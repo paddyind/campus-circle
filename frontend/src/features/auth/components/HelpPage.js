@@ -97,7 +97,7 @@ const HelpPage = () => {
             </div>
             <div className="border-l-4 border-indigo-500 pl-4">
               <h4 className="font-semibold text-gray-800 mb-2">Where are event resources (documents, photos, agreements)?</h4>
-              <p className="text-gray-600">Event organizers can upload resources (documents, media, certificates, agreements) on each event&apos;s detail page. Access is controlled by folder/category: public, participants-only, or private. View and download files you have access to.</p>
+              <p className="text-gray-600">Event organizers can upload resources (documents, media, certificates, agreements) on each event&apos;s detail page. Each file is for everyone at the school, only for people registered for the event, or only for organizers. View and download files you have access to.</p>
             </div>
             <div className="border-l-4 border-indigo-500 pl-4">
               <h4 className="font-semibold text-gray-800 mb-2">Can I view events in a calendar?</h4>

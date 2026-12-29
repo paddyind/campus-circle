@@ -59,7 +59,7 @@ For production, use Supabase's managed PostgreSQL database. Configure the connec
 - **`campus_circle.event_updates`** - Event updates/announcements
 - **`campus_circle.event_faqs`** - Event FAQs
 - **`campus_circle.event_questions`** - Parent questions about events
-- **`campus_circle.event_resources`** - Event resources (generic files: documents, media, agreements). Tenant/event-scoped. Categories: details, media, agreements. Visibility: public, participants, private. Folder organization controls access.
+- **`campus_circle.event_resources`** - Event resources (generic files: documents, media, agreements). Tenant/event-scoped. Categories: details, media, agreements. Visibility: public (everyone at the school), participants (registered for the event), private (organizers). Events and files always need a login.
 
 #### Contact & Support
 

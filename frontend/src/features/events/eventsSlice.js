@@ -47,7 +47,9 @@ export const fetchEvents = createAsyncThunk(
     } finally {
       eventsFetchInFlight = false;
     }
-  }
+  },
+  // Events are only for logged-in people of the school
+  { condition: (_, { getState }) => Boolean(getState().auth?.token) }
 );
 
 export const fetchEventById = createAsyncThunk(

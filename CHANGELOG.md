@@ -17,11 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Android icon and splash:** CampusCircle's own (open book in a circle, indigo to purple) instead of Capacitor's defaults, including a themed icon for Android 13+. Redraw with `frontend/scripts/make-android-icons.py`.
 
 ### Security
+- **Events:** events, schools and event files need a login, and only people of that school (or a super admin) can see them. Before, anyone could read either school's events. The home page asks visitors to log in.
 - **Roles:** an account's own sign-up data can no longer make it an admin; on first login it can only become a parent or student.
 - **Super admin password:** `setup_super_admin` has no default password any more, needs at least 12 characters, updates an existing account and no longer prints the password.
 - **Login tokens:** the backend accepts a token only when Supabase confirms it. Before, a token Supabase rejected (or couldn't check) was read without verification, so anyone could pose as any user. Now a bad token gets 401 and an unreachable Supabase gets 503, both readable by the browser (CORS headers included).
 
 ### Fixed
+- **Speed:** the backend reuses database connections instead of opening one per query. Opening an event page directly could take so long that the app logged you out.
+- **Event files:** upload, list and download now use the person's role in the school. Before, admins could not upload, and files for participants could not be opened by anyone. "Public" is now labelled "Everyone at school".
+- Footer "Events" link opened an invalid event page.
 - **Backup and restore:** `db backup` now saves all tenants, the tenant registry and sign-in accounts (before: Demo-Circle only) and no longer needs `pg_dump` installed. `db restore` asks first and is all or nothing. Backup files are ignored by git.
 - **`db reset`** dropped the schemas but never re-created them; it now runs the migrations.
 - **Login error:** when Supabase is paused or unreachable, login says so (503) instead of "Login failed: Name or service not known". The "ensure backend is running" hint shows only when the browser can't reach the backend.

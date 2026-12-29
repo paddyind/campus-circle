@@ -332,9 +332,9 @@ const EventDetailPage = () => {
                             onChange={(e) => setUploadVisibility(e.target.value)}
                             className="text-sm border border-gray-300 rounded px-2 py-1.5"
                           >
-                            <option value="public">Public</option>
+                            <option value="public">Everyone at school</option>
                             <option value="participants">Participants only</option>
-                            <option value="private">Private</option>
+                            <option value="private">Organizers only</option>
                           </select>
                         </div>
                       )}

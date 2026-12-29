@@ -200,7 +200,7 @@ The application uses isolated schemas per tenant. For **Demo-Circle** (default):
 
 ## Event Storage and Features
 
-- **Event resources**: Local filesystem storage (configurable via `STORAGE_BASE_PATH`) for all file types (documents, media, agreements) per event. Organized as `{tenant_slug}/events/{event_id}/{category}/`. Folder/category organization protects or allows access (visibility: public, participants-only, private).
+- **Event resources**: Local filesystem storage (configurable via `STORAGE_BASE_PATH`) for all file types (documents, media, agreements) per event. Organized as `{tenant_slug}/events/{event_id}/{category}/`. Folder/category organization protects or allows access (visibility: public = everyone at the school, participants-only, private = organizers).
 - **Calendar import**: Upload iCal/ICS files to bulk-add or update events. Controlled by tenant setting `features.calendar_import`.
 - **Calendar view**: Month-by-month view with list toggle and split panel (details left/right). Controlled by tenant setting `features.calendar_view`.
 - **Tenant feature flags**: `features.event_storage`, `features.calendar_import`, `features.calendar_view` in `public.tenants.settings`. Base/Parent (Demo) tenant has all enabled by default.

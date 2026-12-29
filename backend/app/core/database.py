@@ -1,3 +1,6 @@
+import threading
+import time
+
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from contextlib import contextmanager
@@ -21,6 +24,46 @@ DB_CONFIG = {
 }
 if SUPABASE_DB_SSLMODE:
     DB_CONFIG["sslmode"] = SUPABASE_DB_SSLMODE.strip()
+# Give up on a dead connection instead of hanging (e.g. after the computer slept).
+DB_CONFIG.update(connect_timeout=10, keepalives_idle=30, keepalives_interval=10, keepalives_count=3, tcp_user_timeout=15000)
+
+# Opening a connection to a remote database is slower than most queries, so keep a few for reuse.
+MAX_IDLE_CONNECTIONS = 5
+MAX_IDLE_SECONDS = 60
+_idle = []  # (connection, time it was returned), newest last
+_idle_lock = threading.Lock()
+
+
+def _take_connection():
+    stale = []
+    conn = None
+    with _idle_lock:
+        # Wall-clock time on purpose: it keeps counting while the computer sleeps.
+        oldest_ok = time.time() - MAX_IDLE_SECONDS
+        while _idle and conn is None:
+            candidate, returned_at = _idle.pop()
+            if returned_at >= oldest_ok:
+                conn = candidate
+            else:
+                stale.append(candidate)
+    for old in stale:
+        old.close()
+    return conn or psycopg2.connect(**DB_CONFIG)
+
+
+def _return_connection(conn):
+    try:
+        if not conn.closed:
+            conn.rollback()  # drop anything uncommitted; does nothing when there is no open transaction
+    except psycopg2.Error:
+        conn.close()
+    if conn.closed:
+        return
+    with _idle_lock:
+        if len(_idle) < MAX_IDLE_CONNECTIONS:
+            _idle.append((conn, time.time()))
+            return
+    conn.close()
 
 
 def _apply_tenant_schema(query: str) -> str:
@@ -36,14 +79,12 @@ def _apply_tenant_schema(query: str) -> str:
 
 @contextmanager
 def get_db_connection():
-    """Get a database connection with automatic cleanup"""
-    conn = None
+    """Get a database connection; it goes back for reuse afterwards. Uncommitted work is dropped."""
+    conn = _take_connection()
     try:
-        conn = psycopg2.connect(**DB_CONFIG)
         yield conn
     finally:
-        if conn:
-            conn.close()
+        _return_connection(conn)
 
 
 def execute_query(query, params=None):

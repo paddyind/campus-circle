@@ -212,7 +212,7 @@ curl http://localhost:3101/
 # Test API docs
 curl http://localhost:3101/docs
 
-# Test events endpoint (may require authentication)
+# Test events endpoint (401 without a login is correct)
 curl http://localhost:3101/api/events
 ```
 

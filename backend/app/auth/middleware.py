@@ -21,10 +21,6 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
         # Skip auth for public paths
         public_paths = ["/", "/api", "/api/", "/docs", "/openapi.json", "/redoc"]
-        # Allow GET for list and single event only (public viewing); require auth for /registrations and other sub-routes
-        if request.method == "GET" and request.url.path.startswith("/api/events"):
-            if "/registrations" not in request.url.path and request.url.path != "/api/events/schools/":
-                return await call_next(request)
         # Allow POST requests to user registration and login (public)
         if request.url.path.startswith("/api/users/register") or request.url.path == "/api/users/login":
             return await call_next(request)

@@ -12,6 +12,20 @@ def self_signup_role(user_metadata: dict | None) -> str:
     return role if role in ("parent", "student") else "student"
 
 
+def require_school_member(user: dict = Depends(get_current_user)) -> str:
+    """
+    Let in only people of the current school, and return their role there.
+    The role comes from the school's own users table: `role` in the Supabase user is always "authenticated".
+    """
+    user_id = user.get("sub") or user.get("id")
+    if is_super_admin(user_id):
+        return "admin"
+    row = execute_query_one("SELECT role FROM campus_circle.users WHERE id = %s", (user_id,))
+    if not row:
+        raise HTTPException(status_code=403, detail="Events are only for people of this school.")
+    return row["role"]
+
+
 def RoleChecker(allowed_roles: list[str]):
     async def get_current_user_role(user: dict = Depends(get_current_user)):
         import logging

@@ -44,6 +44,11 @@ class AuthMiddlewareTest(unittest.TestCase):
         for header in (None, "Bearer", "Basic abc"):
             self.assertEqual(self.call(header).status_code, 401)
 
+    def test_events_need_a_login(self):
+        with patch("app.auth.middleware.requests.get"):
+            for path in ("/api/events/", "/api/events/123", "/api/events/123/resources"):
+                self.assertEqual(TestClient(app).get(path).status_code, 401)
+
     def test_confirmed_token_is_accepted(self):
         ok = Mock(status_code=200, json=lambda: {"id": "user-1", "sub": "someone-else"})
         r = self.call("Bearer good", return_value=ok)

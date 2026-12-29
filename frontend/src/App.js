@@ -58,7 +58,7 @@ function HomePage() {
 
   useEffect(() => {
     dispatch(fetchEvents());
-  }, [dispatch, currentTenant?.slug]);
+  }, [dispatch, token, currentTenant?.slug]);
 
   // Only use real events from API, no mock events
   const currentEvents = events;
@@ -75,7 +75,21 @@ function HomePage() {
         </p>
       </div>
 
-      {/* Events Section */}
+      {/* Events Section: only for logged-in people of the school */}
+      {!token ? (
+        <div className="mb-12 bg-white rounded-xl shadow-lg p-12 text-center">
+          <h2 className="text-2xl font-semibold text-gray-900 mb-3">Log in to see your school's events</h2>
+          <p className="text-gray-600 mb-6">Events are shown only to parents, students and staff of the school.</p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Link to="/login" className="bg-indigo-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-indigo-700 transition-colors">
+              Log in
+            </Link>
+            <Link to="/register/parent" className="bg-white border-2 border-indigo-600 text-indigo-600 px-6 py-3 rounded-lg font-semibold hover:bg-indigo-50 transition-colors">
+              Register as Parent
+            </Link>
+          </div>
+        </div>
+      ) : (
       <div className="mb-12">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-3xl font-bold text-gray-900">
@@ -155,17 +169,9 @@ function HomePage() {
                     >
                       View Details
                     </Link>
-                    {token && !isAdmin && (
+                    {!isAdmin && (
                       <Link
                         to={`/events/${event.id}`}
-                        className="flex-1 bg-white border-2 border-indigo-600 text-indigo-600 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-50 transition-colors text-center"
-                      >
-                        Register
-                      </Link>
-                    )}
-                    {!token && (
-                      <Link
-                        to="/login"
                         className="flex-1 bg-white border-2 border-indigo-600 text-indigo-600 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-50 transition-colors text-center"
                       >
                         Register
@@ -193,6 +199,7 @@ function HomePage() {
                       </div>
                     )}
       </div>
+      )}
     </div>
   );
 }
@@ -265,8 +272,8 @@ function App() {
               </ProtectedRoute>
             } 
           />
-          <Route path="/events" element={<CurrentEventsPage />} />
-          <Route path="/events/:id" element={<EventDetailPage />} />
+          <Route path="/events" element={<ProtectedRoute><CurrentEventsPage /></ProtectedRoute>} />
+          <Route path="/events/:id" element={<ProtectedRoute><EventDetailPage /></ProtectedRoute>} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/help" element={<HelpPage />} />
           <Route 
