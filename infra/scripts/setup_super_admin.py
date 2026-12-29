@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
 Create the super-admin user in Supabase Auth and add to public.super_admins.
+If the user already exists, their password is changed to SUPER_ADMIN_PASSWORD.
 Super admins can log in once and switch to any tenant with admin role in all of them.
 
-Usage: ./infra/scripts/run.sh setup_super_admin
-       SUPER_ADMIN_EMAIL=superadmin@example.com SUPER_ADMIN_PASSWORD=secret ./infra/scripts/run.sh setup_super_admin
+Usage: set SUPER_ADMIN_PASSWORD in .env (there is no default; at least 12 characters), then
+       ./infra/scripts/run.sh setup_super_admin
 
-Requires: .env with SUPABASE_* and DB credentials. Run migrations first (005_super_admins.sql).
+Requires: .env with SUPABASE_* and DB credentials. Run migrations first.
 """
 import os
 import sys
@@ -41,11 +42,14 @@ DB_USER = os.environ.get("SUPABASE_DB_USER", "postgres")
 DB_PASSWORD = os.environ.get("SUPABASE_DB_PASSWORD", "")
 
 EMAIL = os.environ.get("SUPER_ADMIN_EMAIL", "superadmin@campuscircle.com")
-PASSWORD = os.environ.get("SUPER_ADMIN_PASSWORD", "password123")
+PASSWORD = os.environ.get("SUPER_ADMIN_PASSWORD", "")
 FULL_NAME = os.environ.get("SUPER_ADMIN_FULL_NAME", "Super Admin")
 
 if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
     print("Error: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set in .env", file=sys.stderr)
+    sys.exit(1)
+if len(PASSWORD) < 12:
+    print("Error: set SUPER_ADMIN_PASSWORD in .env to a password of at least 12 characters.", file=sys.stderr)
     sys.exit(1)
 
 try:
@@ -85,12 +89,16 @@ def main():
 
     if auth_user_id:
         print(f"User already exists in Supabase Auth: {auth_user_id}")
-        requests.put(
+        r2 = requests.put(
             f"{admin_url}/{auth_user_id}",
             headers=headers,
-            json={"email_confirm": True, "user_metadata": {"full_name": FULL_NAME}},
+            json={"password": PASSWORD, "email_confirm": True, "user_metadata": {"full_name": FULL_NAME}},
             timeout=10,
         )
+        if r2.status_code != 200:
+            print(f"Password update failed: {r2.status_code} {r2.text[:200]}")
+            sys.exit(1)
+        print("Password set to SUPER_ADMIN_PASSWORD from .env")
     else:
         r2 = requests.post(
             admin_url,
@@ -125,7 +133,7 @@ def main():
     finally:
         conn.close()
 
-    print(f"Login: {EMAIL} / {PASSWORD}")
+    print(f"Login: {EMAIL}, with the SUPER_ADMIN_PASSWORD from .env")
     print("This user can switch to any tenant and has admin role in all of them.")
 
 

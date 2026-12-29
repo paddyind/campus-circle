@@ -8,6 +8,7 @@ from app.core.tenant_resolution import is_super_admin, resolve_tenant_by_email, 
 from app.core.tenant import set_current_tenant
 from app.core.service_errors import SERVICE_UNAVAILABLE_MESSAGE, is_service_unavailable
 from app.auth.dependencies import get_current_user
+from app.auth.roles import self_signup_role
 
 router = APIRouter()
 
@@ -260,7 +261,7 @@ async def login(credentials: UserLogin):
                         if existing_role_row:
                             role = existing_role_row['role']
                         else:
-                            role = user_metadata.get('role', 'student')
+                            role = self_signup_role(user_metadata)
                         existing_role_row = execute_query_one(
                             "SELECT role FROM campus_circle.users WHERE id = %s",
                             (auth_response.user.id,)

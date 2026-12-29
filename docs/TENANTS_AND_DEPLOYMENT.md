@@ -60,7 +60,7 @@ Demo-Circle admins manage **only the Demo-Circle tenant** (users, schools, event
 
 - **Table:** `public.super_admins` — one row per Supabase auth user id (migration `003_tenants_multitenancy.sql`).  
 - **Behaviour:** Super admins can log in once and **switch to any tenant** via the tenant switcher. They have **admin role in every tenant** without needing a user row in that tenant’s schema.  
-- **Setup:** Run `./infra/scripts/run.sh setup_super_admin` (after migrations). Creates `superadmin@campuscircle.com` in Supabase Auth and adds their id to `public.super_admins`. Optional env: `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD`, `SUPER_ADMIN_FULL_NAME`.
+- **Setup:** Run `./infra/scripts/run.sh setup_super_admin` (after migrations). Creates `superadmin@campuscircle.com` in Supabase Auth and adds their id to `public.super_admins`. Required env: `SUPER_ADMIN_PASSWORD` (at least 12 characters, no default). Optional: `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_FULL_NAME`. Run it again after changing the password in `.env` to apply it.
 
 ### 1.5 Tenant Switching and Default Tenant
 

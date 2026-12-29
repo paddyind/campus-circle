@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Android icon and splash:** CampusCircle's own (open book in a circle, indigo to purple) instead of Capacitor's defaults, including a themed icon for Android 13+. Redraw with `frontend/scripts/make-android-icons.py`.
 
 ### Security
+- **Roles:** an account's own sign-up data can no longer make it an admin; on first login it can only become a parent or student.
+- **Super admin password:** `setup_super_admin` has no default password any more, needs at least 12 characters, updates an existing account and no longer prints the password.
 - **Login tokens:** the backend accepts a token only when Supabase confirms it. Before, a token Supabase rejected (or couldn't check) was read without verification, so anyone could pose as any user. Now a bad token gets 401 and an unreachable Supabase gets 503, both readable by the browser (CORS headers included).
 
 ### Fixed

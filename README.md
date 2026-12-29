@@ -92,7 +92,7 @@ This applies migrations **001→004** (schema, seed, tenants/multitenancy, event
 - **Supabase:** Set `.env` with `SUPABASE_DB_HOST=db.xxxx.supabase.co` (and other DB vars).
 - **Local Docker:** Use `SUPABASE_DB_HOST=localhost` (or `db` if running from inside Docker), then run the command above. Alternatively: `./infra/scripts/docker-manage.sh migrate` then `./infra/scripts/run.sh db setup`.
 
-**Demo credentials (see Help page):** demo_admin@campuscircle.com, demo_parent@campuscircle.com, demo_student@campuscircle.com; bhis_admin@campuscircle.com, etc. (password: password123). Super admin: superadmin@campuscircle.com (set `SUPER_ADMIN_PASSWORD` in `.env` or use default).
+**Demo credentials (see Help page):** demo_admin@campuscircle.com, demo_parent@campuscircle.com, demo_student@campuscircle.com; bhis_admin@campuscircle.com, etc. (password: password123). Super admin: superadmin@campuscircle.com (password: your own `SUPER_ADMIN_PASSWORD` from `.env`; there is no default).
 
 For step-by-step or other commands (migrate only, one tenant, backup), see [infra/scripts/README.md](infra/scripts/README.md).
 
