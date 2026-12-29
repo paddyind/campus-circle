@@ -4,7 +4,7 @@ import psycopg2
 import requests
 
 SERVICE_UNAVAILABLE_MESSAGE = (
-    "CampusCircle can't reach its database right now, so sign-in isn't working. "
+    "CampusCircle can't reach its database right now, so signing in isn't possible. "
     "Your password is not the problem. If you run this site, check in the Supabase "
     "dashboard whether the project is paused; otherwise please try again later."
 )

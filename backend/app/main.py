@@ -9,6 +9,13 @@ from app.api import users, events, admin, tenants
 
 app = FastAPI(redirect_slashes=False)
 
+# TenantMiddleware needs request.state.user (set by AuthMiddleware) for user-aware tenant resolution.
+# Add TenantMiddleware first so AuthMiddleware runs first (outermost) on each request.
+app.add_middleware(TenantMiddleware)
+app.add_middleware(AuthMiddleware)
+
+# CORS is added last so it wraps everything: without its headers the browser hides a 401 or 503 from
+# AuthMiddleware and the app can only report "can't connect".
 # CORS: web (localhost) and mobile (Capacitor, LAN IPs for Android/iOS device testing)
 _app_env = os.environ.get("APP_ENV", "development")
 if _app_env == "development":
@@ -30,11 +37,6 @@ else:
         allow_headers=["Authorization", "Content-Type", "X-Tenant", "Accept"],
         max_age=86400,
     )
-
-# TenantMiddleware needs request.state.user (set by AuthMiddleware) for user-aware tenant resolution.
-# Add TenantMiddleware first so AuthMiddleware runs first (outermost) on each request.
-app.add_middleware(TenantMiddleware)
-app.add_middleware(AuthMiddleware)
 
 app.include_router(users.router, prefix="/api/users", tags=["users"])
 app.include_router(events.router, prefix="/api/events", tags=["events"])

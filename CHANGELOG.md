@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Android icon and splash:** CampusCircle's own (open book in a circle, indigo to purple) instead of Capacitor's defaults, including a themed icon for Android 13+. Redraw with `frontend/scripts/make-android-icons.py`.
 
+### Security
+- **Login tokens:** the backend accepts a token only when Supabase confirms it. Before, a token Supabase rejected (or couldn't check) was read without verification, so anyone could pose as any user. Now a bad token gets 401 and an unreachable Supabase gets 503, both readable by the browser (CORS headers included).
+
 ### Fixed
 - **Backup and restore:** `db backup` now saves all tenants, the tenant registry and sign-in accounts (before: Demo-Circle only) and no longer needs `pg_dump` installed. `db restore` asks first and is all or nothing. Backup files are ignored by git.
 - **`db reset`** dropped the schemas but never re-created them; it now runs the migrations.

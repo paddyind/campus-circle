@@ -1,11 +1,17 @@
-from fastapi import Request, HTTPException
+from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
-from jose import jwt, JWTError
+from starlette.responses import JSONResponse
 from app.core.config import SUPABASE_URL, SUPABASE_ANON_KEY
+from app.core.service_errors import SERVICE_UNAVAILABLE_MESSAGE
 import requests
 import logging
 
 logger = logging.getLogger(__name__)
+
+
+def _error(status_code: int, detail: str) -> JSONResponse:
+    return JSONResponse({"detail": detail}, status_code=status_code)
+
 
 class AuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
@@ -25,78 +31,31 @@ class AuthMiddleware(BaseHTTPMiddleware):
         if request.url.path in public_paths:
             return await call_next(request)
 
-        auth_header = request.headers.get("Authorization")
-        if not auth_header:
-            raise HTTPException(status_code=401, detail="Authorization header missing")
+        # Errors are returned, not raised: an exception raised in middleware becomes a 500.
+        scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+        if scheme.lower() != "bearer" or not token.strip():
+            return _error(401, "Not authenticated. Please log in.")
 
+        # Supabase is the only judge of whether a token is genuine. Never fall back to reading an
+        # unverified token: anyone can write one that claims to be any user.
         try:
-            scheme, token = auth_header.split()
-            if scheme.lower() != "bearer":
-                raise HTTPException(status_code=401, detail="Invalid authentication scheme")
+            verify_response = requests.get(
+                f"{SUPABASE_URL}/auth/v1/user",
+                headers={"Authorization": f"Bearer {token.strip()}", "apikey": SUPABASE_ANON_KEY},
+                timeout=5,
+            )
+        except requests.exceptions.RequestException as e:
+            logger.warning(f"Supabase API unreachable: {e}")
+            return _error(503, SERVICE_UNAVAILABLE_MESSAGE)
 
-            # In a real app, you'd fetch the JWKS from Supabase to get the public key
-            # For simplicity, we'll assume a shared secret, but this is NOT secure for production
-            # and depends on how you configure your Supabase JWTs.
-            # A better approach is to use a library that handles JWKS fetching.
-            # This is a placeholder for proper validation.
-            # For Supabase, the secret is SUPABASE_JWT_SECRET which you'd set in your env.
-            # However, Supabase recommends using the JWKS endpoint.
-            # Let's assume we are using the anon key as a placeholder for the secret.
-            # WARNING: This is a simplified example.
-            # In a real application, fetch the JWKS from `https://<project_ref>.supabase.co/auth/v1/.well-known/jwks.json`
+        if verify_response.status_code == 429 or verify_response.status_code >= 500:
+            logger.warning(f"Supabase could not verify a token: {verify_response.status_code}")
+            return _error(503, SERVICE_UNAVAILABLE_MESSAGE)
 
-            # Validate Supabase JWT token
-            # For development, we'll use a simpler approach: verify with Supabase API
-            # In production, use JWKS for proper validation
-            
-            # Option 1: Verify token with Supabase API (simpler, works for development)
-            try:
-                verify_url = f"{SUPABASE_URL}/auth/v1/user"
-                headers = {
-                    "Authorization": f"Bearer {token}",
-                    "apikey": SUPABASE_ANON_KEY
-                }
-                verify_response = requests.get(verify_url, headers=headers, timeout=5)
-                
-                if verify_response.status_code == 200:
-                    user_data = verify_response.json()
-                    # Store user info in request state
-                    request.state.user = {
-                        "sub": user_data.get("id"),
-                        "email": user_data.get("email"),
-                        **user_data
-                    }
-                else:
-                    # If Supabase verification fails, try decoding without verification (development only)
-                    logger.warning(f"Supabase token verification failed: {verify_response.status_code}")
-                    try:
-                        payload = jwt.decode(
-                            token,
-                            key="",  # required by python-jose even when not verifying
-                            algorithms=["HS256"],
-                            options={"verify_signature": False},
-                        )
-                        request.state.user = payload
-                    except Exception as decode_error:
-                        raise HTTPException(status_code=401, detail=f"Invalid token: {str(decode_error)[:100]}")
-            except requests.exceptions.RequestException as e:
-                # If Supabase API is unreachable, decode without verification (development only)
-                logger.warning(f"Supabase API unreachable: {e}")
-                try:
-                    payload = jwt.decode(
-                        token,
-                        key="",
-                        algorithms=["HS256"],
-                        options={"verify_signature": False},
-                    )
-                    request.state.user = payload
-                except Exception as decode_error:
-                    raise HTTPException(status_code=401, detail=f"Invalid token: {str(decode_error)[:100]}")
+        user_data = verify_response.json() if verify_response.status_code == 200 else {}
+        if not user_data.get("id"):
+            logger.info(f"Token rejected by Supabase: {verify_response.status_code}")
+            return _error(401, "Your session is invalid or has expired. Please log in again.")
 
-        except JWTError as e:
-            raise HTTPException(status_code=401, detail=f"Invalid token: {e}")
-        except Exception as e:
-            raise HTTPException(status_code=401, detail=f"Authentication error: {e}")
-
-        response = await call_next(request)
-        return response
+        request.state.user = {**user_data, "sub": user_data["id"]}
+        return await call_next(request)

@@ -61,7 +61,8 @@ jobs:
 
       - name: Run Python tests
         run: |
-          echo "Running Python tests..."
+          cd "$REPO_ROOT/backend"
+          python -m unittest discover tests
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
