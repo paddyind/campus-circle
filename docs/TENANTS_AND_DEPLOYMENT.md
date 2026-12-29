@@ -293,6 +293,7 @@ Containers: **campus-circle-frontend** (serves the app at http://localhost via N
 
 | Document | Purpose |
 |----------|---------|
+| [ROADMAP.md](ROADMAP.md) | What is done and what comes next: approvals, hosting, inter-school events, new schools. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | System overview, tenant model, Demo-Circle as default. |
 | [TENANTS_AND_DEPLOYMENT.md](TENANTS_AND_DEPLOYMENT.md) | This file: tenants (model, baseline, phases) and deployment. |
 | [DATABASE.md](DATABASE.md) | Schema details, migrations, backups. |
