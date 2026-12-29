@@ -2,6 +2,13 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 
 import { getApiUrl, getApiHeaders, setTenantSlug, clearStoredTenant } from '../../api/client';
 
+/** Shown when the browser can't reach our own backend (as opposed to the backend answering with an error). */
+export const BACKEND_UNREACHABLE_MESSAGE = 'Unable to connect to server. Please check your connection and try again.';
+
+// fetch() rejects with a TypeError worded differently per browser:
+// Chrome "Failed to fetch", Safari "Load failed", Firefox "NetworkError when attempting to fetch resource."
+const isNetworkError = (error) => error.name === 'TypeError' && /fetch|load failed|network/i.test(error.message);
+
 // Helper function to handle fetch errors
 const handleFetchError = async (response, defaultMessage) => {
   if (!response.ok) {
@@ -76,8 +83,8 @@ export const loginUser = createAsyncThunk('auth/loginUser', async (credentials, 
       profile: null,
     };
   } catch (error) {
-    if (error.name === 'TypeError' && error.message.includes('fetch')) {
-      return rejectWithValue('Unable to connect to server. Please check your connection and try again.');
+    if (isNetworkError(error)) {
+      return rejectWithValue(BACKEND_UNREACHABLE_MESSAGE);
     }
     return rejectWithValue(error.message || 'Login failed. Please try again.');
   }
@@ -165,8 +172,8 @@ export const registerParent = createAsyncThunk('auth/registerParent', async (use
       message: data.message || 'Registration successful. Please login.',
     };
   } catch (error) {
-    if (error.name === 'TypeError' && error.message.includes('fetch')) {
-      return rejectWithValue('Unable to connect to server. Please check your connection and try again.');
+    if (isNetworkError(error)) {
+      return rejectWithValue(BACKEND_UNREACHABLE_MESSAGE);
     }
     return rejectWithValue(error.message || 'Registration failed. Please try again.');
   }
@@ -261,8 +268,8 @@ export const registerStudent = createAsyncThunk('auth/registerStudent', async (u
       message: data.message || 'Registration successful. Please login.',
     };
   } catch (error) {
-    if (error.name === 'TypeError' && error.message.includes('fetch')) {
-      return rejectWithValue('Unable to connect to server. Please check your connection and try again.');
+    if (isNetworkError(error)) {
+      return rejectWithValue(BACKEND_UNREACHABLE_MESSAGE);
     }
     return rejectWithValue(error.message || 'Registration failed. Please try again.');
   }

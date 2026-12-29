@@ -51,5 +51,6 @@ yarn-error.log*
 # Local storage (event resources)
 storage/
 
-# Backups (optional - uncomment if you don't want to track backups)
-# backups/
+# Database backups hold real people's data and this repo is public: never commit them
+database/backup/backup_*
+*.dump

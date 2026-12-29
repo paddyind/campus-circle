@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { loginUser } from '../authSlice';
+import { loginUser, BACKEND_UNREACHABLE_MESSAGE } from '../authSlice';
 import { getApiBaseDisplayUrl } from '../../../api/client';
 
 const LoginPage = () => {
@@ -136,7 +136,7 @@ const LoginPage = () => {
                 </div>
                 <div className="ml-3 flex-1 min-w-0">
                   <p className="text-sm font-medium text-red-800">{error}</p>
-                  {(error.includes('fetch') || error.includes('network') || error.toLowerCase().includes('failed')) && (
+                  {error === BACKEND_UNREACHABLE_MESSAGE && (
                     <p className="text-xs text-gray-600 mt-1 break-all">
                       API: <code className="bg-gray-100 px-1 rounded">{getApiBaseDisplayUrl()}</code> — ensure backend is running and reachable from this device.
                     </p>

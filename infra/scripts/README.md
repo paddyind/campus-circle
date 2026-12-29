@@ -19,8 +19,8 @@ This runs **migrate** (001→004) then **demo users** (Demo-Circle + Demo-BHIS) 
 | `./infra/scripts/run.sh db setup` | `db.py setup` (migrate + users + super admin) |
 | `./infra/scripts/run.sh db migrate` | `db.py migrate` |
 | `./infra/scripts/run.sh db reset` | `db.py reset` |
-| `./infra/scripts/run.sh db backup` | `db.py backup` |
-| `./infra/scripts/run.sh db restore <path>` | `db.py restore` |
+| `./infra/scripts/run.sh db backup` | `db.py backup` (all tenants + sign-in accounts; needs Docker) |
+| `./infra/scripts/run.sh db restore <path>` | `db.py restore` (asks first) |
 | `./infra/scripts/run.sh setup_super_admin` | `setup_super_admin.py` |
 | `./infra/scripts/run.sh setup_tenant_users demo-bhis` | `setup_tenant_users.py demo-bhis` |
 | `./infra/scripts/run.sh infra/scripts/db.py setup` | Any script by path |

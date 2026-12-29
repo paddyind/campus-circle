@@ -6,6 +6,7 @@ from app.core.supabase import supabase
 from app.core.database import execute_query_one, execute_query, user_exists_in_schema
 from app.core.tenant_resolution import is_super_admin, resolve_tenant_by_email, get_all_tenants
 from app.core.tenant import set_current_tenant
+from app.core.service_errors import SERVICE_UNAVAILABLE_MESSAGE, is_service_unavailable
 from app.auth.dependencies import get_current_user
 
 router = APIRouter()
@@ -141,6 +142,9 @@ async def login(credentials: UserLogin):
             import logging
             logger = logging.getLogger(__name__)
             logger.error(f"Supabase login error: {login_error}")
+
+            if is_service_unavailable(e):
+                raise HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_MESSAGE)
             
             # Check if it's an email confirmation issue
             error_msg = login_error.lower()
@@ -319,6 +323,9 @@ async def login(credentials: UserLogin):
         import logging
         logger = logging.getLogger(__name__)
         logger.error(f"Login error: {error_msg}")
+
+        if is_service_unavailable(e):
+            raise HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_MESSAGE)
         
         if "email not confirmed" in error_msg.lower() or "not confirmed" in error_msg.lower():
             from app.core.config import ENABLE_EMAIL_CONFIRMATION

@@ -1,14 +1,12 @@
 # Database backup directory
 
-This directory is used for:
+- **Backups** made by `./infra/scripts/run.sh db backup` (`backup_YYYYMMDD_HHMMSS.dump`). They hold personal data, so git ignores them: never commit one.
+- **Initial or demo data**: optional SQL files to seed a known state. These are not ignored, so keep real data out of them.
 
-- **Backups**: Schema and/or data dumps created by `./infra/scripts/run.sh db backup` (e.g. `backup_YYYYMMDD_HHMMSS.sql`).
-- **Initial or demo data**: Optional SQL files you can use to seed or restore a known state (e.g. after a reset or for demos).
-
-Backups are created here by default. Restore with:
+Restore with:
 
 ```bash
-./infra/scripts/run.sh db restore database/backup/backup_YYYYMMDD_HHMMSS.sql
+./infra/scripts/run.sh db restore database/backup/backup_YYYYMMDD_HHMMSS.dump
 ```
 
-You can also place custom seed or demo SQL files here and run them manually or via restore.
+Details: [docs/DATABASE.md](../../docs/DATABASE.md#backup-and-restore).

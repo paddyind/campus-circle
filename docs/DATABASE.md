@@ -164,48 +164,23 @@ To create test users:
 
 ## Backup and Restore
 
-Backups and optional initial/demo data live in **`database/backup/`**. Use the database script (reads credentials from `.env`):
+Both commands read credentials from `.env` and run the Postgres tools from Docker, so Docker must be running and nothing else needs installing.
 
 ```bash
-# Create a backup (writes to database/backup/backup_YYYYMMDD_HHMMSS.sql)
+# Create a backup (writes database/backup/backup_YYYYMMDD_HHMMSS.dump)
 ./infra/scripts/run.sh db backup
 
-# Restore from a backup file
-./infra/scripts/run.sh db restore database/backup/backup_20240101_120000.sql
+# Put a backup back (asks you to type "restore" first; --yes skips the question)
+./infra/scripts/run.sh db restore database/backup/backup_20261229_120000.dump
 ```
 
-Backup requires `pg_dump`; restore requires `psql`. Backups include `campus_circle` and `campus_circle_auth` schemas and data.
-
-### Manual Backup
-
-```bash
-# Backup schema only
-pg_dump -h localhost -U postgres -d postgres \
-  --schema=campus_circle \
-  --schema=campus_circle_auth \
-  --schema-only \
-  -f backup_schema.sql
-
-# Backup data only
-pg_dump -h localhost -U postgres -d postgres \
-  --schema=campus_circle \
-  --schema=campus_circle_auth \
-  --data-only \
-  -f backup_data.sql
-
-# Full backup
-pg_dump -h localhost -U postgres -d postgres \
-  --schema=campus_circle \
-  --schema=campus_circle_auth \
-  -f backup_full.sql
-```
-
-### Manual Restore
-
-```bash
-# Restore from backup
-psql -h localhost -U postgres -d postgres -f backup_full.sql
-```
+- **What is saved:** every tenant (`campus_*` schemas), the `public` schema (tenant registry, super admins) and the Supabase sign-in accounts (`auth`).
+- **What is restored:** the `campus_*` and `public` data, replacing what is there. It is all or nothing: if any step fails, the database stays as it was. Sign-in accounts are in the file but are **not** put back, because Supabase manages that schema; if the accounts themselves are lost (e.g. a new Supabase project), they have to be recovered from the file by hand first, as the app's users refer to them.
+- **Not restored:** custom database permissions (grants). Row-level security rules are restored.
+- **Uploaded event files** live in the storage volume, not the database, and are not part of the backup.
+- **Keep backups private.** They hold personal data and password hashes. This repository is public; git ignores `backup_*` and `*.dump`. To store them elsewhere, set `CAMPUS_BACKUP_DIR` in `.env`.
+- A plain `.sql` file can also be passed to `restore`; it is run as is.
+- **Free Supabase projects pause when idle.** If backup or login reports that the database can't be reached, resume the project in the Supabase dashboard.
 
 ## Indexes
 

@@ -14,7 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tenant switch refresh:** Events cache cleared on setCurrentTenant; Home, Events, Manage Users/Schools/Events refetch when `currentTenant` changes so data updates without leaving the page.
 - **Manage menu:** Click-to-open dropdown (no hover-only); overlay and link click close menu for easier “Manage Users” access.
 
+- **Android icon and splash:** CampusCircle's own (open book in a circle, indigo to purple) instead of Capacitor's defaults, including a themed icon for Android 13+. Redraw with `frontend/scripts/make-android-icons.py`.
+
 ### Fixed
+- **Backup and restore:** `db backup` now saves all tenants, the tenant registry and sign-in accounts (before: Demo-Circle only) and no longer needs `pg_dump` installed. `db restore` asks first and is all or nothing. Backup files are ignored by git.
+- **`db reset`** dropped the schemas but never re-created them; it now runs the migrations.
+- **Login error:** when Supabase is paused or unreachable, login says so (503) instead of "Login failed: Name or service not known". The "ensure backend is running" hint shows only when the browser can't reach the backend.
+- **Android build in CI:** removed the `tools` SDK package, which Google no longer publishes.
 - AuthRedirect: removed unused `React` import (ESLint).
 - Backend login auto-link: indentation of try/except block under `if not user_check` (IndentationError on container start).
 

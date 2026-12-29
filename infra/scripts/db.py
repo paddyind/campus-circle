@@ -4,11 +4,11 @@ Campus Circle database: run migrations and manage DB using .env credentials.
 Use this to apply schema/seed to Supabase or local Postgres without opening SQL editor.
 
 Usage:
-  ./infra/scripts/run.sh db migrate   # Run 001–007 (idempotent). run.sh uses .venv + backend/requirements.txt.
+  ./infra/scripts/run.sh db migrate   # Run 001–004 (idempotent). run.sh uses .venv + backend/requirements.txt.
   ./infra/scripts/run.sh db setup     # Migrate + create demo users (Demo-Circle, Demo-BHIS) + super admin (one-time/fresh install).
-  ./infra/scripts/run.sh db reset     # Drop app schemas, then run 001–007 (fresh DB).
-  ./infra/scripts/run.sh db backup    # Dump to database/backup/
-  ./infra/scripts/run.sh db restore <path>   # Execute SQL file (e.g. backup)
+  ./infra/scripts/run.sh db reset     # Drop app schemas, then run 001–004 (fresh DB).
+  ./infra/scripts/run.sh db backup    # Dump all tenants + sign-in accounts to database/backup/ (needs Docker)
+  ./infra/scripts/run.sh db restore <path>   # Put a .dump backup back (asks first), or run a .sql file
 """
 
 import os
@@ -22,6 +22,10 @@ PROJECT_ROOT = SCRIPT_DIR.parent.parent
 # Schema/seed SQL files live in database/ (optional when no migration data)
 DATABASE_DIR = PROJECT_ROOT / "database"
 BACKUPS_DIR = PROJECT_ROOT / "database" / "backup"
+# pg_dump must be at least as new as the server (Supabase runs Postgres 17).
+PG_IMAGE = "postgres:17-alpine"
+# Every tenant (campus_*), the tenant registry (public) and the Supabase sign-in accounts (auth).
+BACKUP_SCHEMAS = ("campus_*", "public", "auth")
 
 def load_env():
     env_file = PROJECT_ROOT / ".env"
@@ -116,42 +120,102 @@ def reset():
             cur.execute("DROP SCHEMA IF EXISTS campus_bhis CASCADE;")
             cur.execute("DROP SCHEMA IF EXISTS campus_bhis_auth CASCADE;")
         conn.autocommit = False
-        run_migrations(conn)
+        for path in run_migrations(conn, paths_only=True):
+            print(f"Running {path.name}...")
+            run_sql_file(conn, path)
+        print("Done.")
     finally:
         conn.close()
 
-def backup():
-    load_env()
-    p = get_conn_params()
-    BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
-    from datetime import datetime
-    name = f"backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.sql"
-    path = BACKUPS_DIR / name
+def _pg_tool(p, args, stdin=None, stdout=None, mount=None):
+    """Run a Postgres tool from Docker, so nothing needs installing and it is new enough for Supabase."""
     env = os.environ.copy()
     env["PGPASSWORD"] = p["password"]
-    cmd = [
-        "pg_dump", "-h", p["host"], "-p", p["port"], "-U", p["user"], "-d", p["dbname"],
-        "-n", "campus_circle", "-n", "campus_circle_auth", "--no-owner", "-f", str(path)
-    ]
-    if subprocess.run(cmd, env=env).returncode != 0:
-        print("Backup failed. Ensure pg_dump is installed and DB is reachable.")
-        sys.exit(1)
-    print(f"Backup written to {path}")
+    env["PGSSLMODE"] = os.environ.get("SUPABASE_DB_SSLMODE") or "prefer"
+    host = "host.docker.internal" if p["host"] in ("localhost", "127.0.0.1") else p["host"]
+    env.update(PGHOST=host, PGPORT=p["port"], PGUSER=p["user"], PGDATABASE=p["dbname"])
+    cmd = ["docker", "run", "--rm", "-i", "--add-host", "host.docker.internal:host-gateway"]
+    # Names only: Docker reads the values from env, so the password never shows in a process list.
+    for name in ("PGHOST", "PGPORT", "PGUSER", "PGDATABASE", "PGPASSWORD", "PGSSLMODE"):
+        cmd += ["-e", name]
+    if mount:
+        cmd += ["-v", f"{mount}:/backup:ro"]
+    try:
+        return subprocess.run(cmd + [PG_IMAGE] + args, env=env, stdin=stdin, stdout=stdout).returncode
+    except FileNotFoundError:
+        print("Docker is not installed. Backup and restore need it.")
+        return 1
 
-def restore(path_arg):
+def backup():
+    p = get_conn_params()
+    # Set CAMPUS_BACKUP_DIR in .env to keep backups somewhere else.
+    folder = Path(os.environ.get("CAMPUS_BACKUP_DIR") or BACKUPS_DIR).expanduser()
+    folder.mkdir(parents=True, exist_ok=True)
+    from datetime import datetime
+    path = folder / f"backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.dump"
+    partial = path.with_name(path.name + ".partial")
+    print(f"Backing up {p['host']}/{p['dbname']}...")
+    args = ["pg_dump", "-Fc", "--no-owner"]
+    for schema in BACKUP_SCHEMAS:
+        args += ["-n", schema]
+    # The file holds personal data and password hashes: only this user may read it.
+    with os.fdopen(os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
+        code = _pg_tool(p, args, stdout=out)
+    if code != 0:
+        partial.unlink()
+        print("Backup failed; no file was kept. Check that Docker is running and the database is reachable")
+        print("(a free Supabase project pauses when idle: resume it in the Supabase dashboard).")
+        sys.exit(1)
+    partial.rename(path)
+    print(f"Backup written to {path} ({path.stat().st_size // 1024} KB)")
+    print("It contains personal data: keep it private and never commit it.")
+
+def _restore_list(listing):
+    """Pick what to restore: the app's data, not Supabase's own sign-in schema or the built-in public schema."""
+    keep = []
+    for line in listing.splitlines():
+        # "<id>; <oid> <oid> <TYPE...> <schema> <name> <owner>"
+        fields = line.split()
+        if line.startswith(";") or len(fields) < 5:
+            continue
+        if "auth" in fields[3:-1] or " SCHEMA - public " in line or " SCHEMA public " in line:
+            continue
+        keep.append(line)
+    return "\n".join(keep) + "\n"
+
+def restore(path_arg, yes=False):
     if not path_arg or not os.path.isfile(path_arg):
-        print("Usage: ./infra/scripts/run.sh db restore <path-to-backup.sql>")
+        print("Usage: ./infra/scripts/run.sh db restore <path-to-backup> [--yes]")
         sys.exit(1)
     p = get_conn_params()
-    env = os.environ.copy()
-    env["PGPASSWORD"] = p["password"]
-    print(f"Restoring from {path_arg}...")
-    r = subprocess.run(
-        ["psql", "-h", p["host"], "-p", p["port"], "-U", p["user"], "-d", p["dbname"], "-v", "ON_ERROR_STOP=1", "-f", path_arg],
-        env=env,
-    )
-    if r.returncode != 0:
-        print("Restore failed.")
+    path = Path(path_arg).resolve()
+    is_dump = path.suffix == ".dump"
+    print(f"About to restore {path.name} into {p['host']}/{p['dbname']} (user {p['user']}).")
+    if is_dump:
+        print("This REPLACES the current CampusCircle data with the backup. Sign-in accounts are not touched.")
+    if not yes and input('Type "restore" to continue: ').strip() != "restore":
+        print("Cancelled; nothing was changed.")
+        sys.exit(1)
+    if is_dump:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            full = Path(tmp) / "full.list"
+            with open(full, "wb") as out:
+                code = _pg_tool(p, ["pg_restore", "-l", f"/backup/{path.name}"], stdout=out, mount=path.parent)
+            if code == 0:
+                chosen = Path(tmp) / "chosen.list"
+                chosen.write_text(_restore_list(full.read_text()))
+                with open(chosen, "rb") as list_in:
+                    # One transaction: if anything fails, the database stays as it was.
+                    code = _pg_tool(p, [
+                        "pg_restore", "-d", p["dbname"], "-L", "/dev/stdin", "--clean", "--if-exists",
+                        "--no-owner", "--no-privileges", "--single-transaction", f"/backup/{path.name}",
+                    ], stdin=list_in, mount=path.parent)
+    else:
+        with open(path, "rb") as sql:
+            code = _pg_tool(p, ["psql", "-v", "ON_ERROR_STOP=1", "-f", "-"], stdin=sql)
+    if code != 0:
+        print("Restore failed." + (" Nothing was changed." if is_dump else ""))
         sys.exit(1)
     print("Restore done.")
 
@@ -181,7 +245,8 @@ def main():
     elif cmd == "backup":
         backup()
     elif cmd == "restore":
-        restore(sys.argv[2] if len(sys.argv) > 2 else None)
+        args = [a for a in sys.argv[2:] if a != "--yes"]
+        restore(args[0] if args else None, yes="--yes" in sys.argv[2:])
     else:
         print("Commands: migrate | setup | reset | backup | restore <path>")
         sys.exit(1)
