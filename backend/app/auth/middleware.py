@@ -5,8 +5,12 @@ from app.core.config import SUPABASE_URL, SUPABASE_ANON_KEY
 from app.core.service_errors import SERVICE_UNAVAILABLE_MESSAGE
 import requests
 import logging
+import re
 
 logger = logging.getLogger(__name__)
+
+# The short notices of open events: the list, and one event
+PUBLIC_NOTICES = re.compile(r"/api/open-events(/[a-z0-9-]+/[0-9a-fA-F-]{36})?")
 
 
 def _error(status_code: int, detail: str) -> JSONResponse:
@@ -25,6 +29,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
         if request.url.path.startswith("/api/users/register") or request.url.path == "/api/users/login":
             return await call_next(request)
         if request.url.path in public_paths:
+            return await call_next(request)
+        if request.method == "GET" and PUBLIC_NOTICES.fullmatch(request.url.path):
             return await call_next(request)
 
         # Errors are returned, not raised: an exception raised in middleware becomes a 500.

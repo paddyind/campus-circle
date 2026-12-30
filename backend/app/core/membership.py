@@ -16,6 +16,10 @@ _ALWAYS = (
     ("GET", _SELF),
     ("GET", _SELF + r"/application"),
     ("GET", r"/api/tenants(/current)?"),
+    # Open events check by themselves who may apply (api/open_events.py)
+    ("GET", r"/api/open-events(/.*)?"),
+    ("POST", r"/api/open-events/.*"),
+    ("DELETE", r"/api/open-events/.*"),
 )
 _WAITING = _ALWAYS + (
     ("PUT", _SELF),

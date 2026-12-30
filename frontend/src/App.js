@@ -6,6 +6,10 @@ import Footer from './components/Footer';
 import LoginPage from './features/auth/components/LoginPage';
 import SignUpPage from './features/auth/components/SignUpPage';
 import WaitingPage from './features/joining/WaitingPage';
+import GuestSignUpPage from './features/interschool/GuestSignUpPage';
+import OpenEventsPage from './features/interschool/OpenEventsPage';
+import OpenEventPage from './features/interschool/OpenEventPage';
+import MyApplicationsPage from './features/interschool/MyApplicationsPage';
 import CurrentEventsPage from './features/events/components/CurrentEventsPage';
 import EventDetailPage from './features/events/components/EventDetailPage';
 import ProfilePage from './features/profile/components/ProfilePage';
@@ -17,7 +21,7 @@ import ContactPage from './features/contact/components/ContactPage';
 import AboutPage from './components/AboutPage';
 import TourPage from './components/TourPage';
 import { fetchEvents } from './features/events/eventsSlice';
-import { bootstrapAuth, selectIsWaiting } from './features/auth/authSlice';
+import { bootstrapAuth, selectIsGuest, selectIsWaiting } from './features/auth/authSlice';
 import { setProfile } from './features/dashboard/dashboardSlice';
 
 const ParentDashboard = lazy(() => import('./features/dashboard/components/ParentDashboard'));
@@ -42,6 +46,7 @@ const PageFallback = () => (
 const ProtectedRoute = ({ children }) => {
   const { token, authCheckComplete, user } = useSelector((state) => state.auth);
   const isWaiting = useSelector(selectIsWaiting);
+  const isGuest = useSelector(selectIsGuest);
   if (token && !authCheckComplete) {
     return (
       <div className="flex flex-col items-center justify-center flex-1 py-24">
@@ -51,6 +56,7 @@ const ProtectedRoute = ({ children }) => {
     );
   }
   if (token && isWaiting) return <WaitingPage />;
+  if (token && isGuest) return <Navigate to="/open-events" replace />;
   return token && user ? children : <Navigate to="/login" replace />;
 };
 
@@ -96,6 +102,9 @@ function HomePage() {
               Sign up
             </Link>
           </div>
+          <p className="text-gray-600 mt-6">
+            From another school? See the <Link to="/open-events" className="text-indigo-600 hover:underline font-semibold">events open to everyone</Link>.
+          </p>
         </div>
       ) : (
       <div className="mb-12">
@@ -216,6 +225,7 @@ function App() {
   const dispatch = useDispatch();
   const { token, authCheckComplete } = useSelector((state) => state.auth);
   const isWaiting = useSelector(selectIsWaiting);
+  const isGuest = useSelector(selectIsGuest);
 
   // Single auth bootstrap when token exists: load user + profile + tenant once; then set profile in dashboard
   useEffect(() => {
@@ -238,10 +248,14 @@ function App() {
         <main className="flex-1 w-full flex flex-col">
         <Suspense fallback={<PageFallback />}>
         <Routes>
-            <Route path="/" element={isWaiting ? <WaitingPage /> : <HomePage />} />
+            <Route path="/" element={isWaiting ? <WaitingPage /> : isGuest ? <OpenEventsPage /> : <HomePage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register/parent" element={<SignUpPage key="parent" role="parent" />} />
           <Route path="/register/student" element={<SignUpPage key="student" role="student" />} />
+          <Route path="/register/guest" element={<GuestSignUpPage />} />
+          <Route path="/open-events" element={<OpenEventsPage />} />
+          <Route path="/open-events/:school/:id" element={<OpenEventPage />} />
+          <Route path="/my-applications" element={<MyApplicationsPage />} />
           <Route 
             path="/dashboard/parent" 
             element={
@@ -295,7 +309,8 @@ function App() {
               </ProtectedRoute>
             } 
           />
-          <Route path="/admin/approvals" element={<ProtectedRoute><ApprovalsPage /></ProtectedRoute>} />
+          <Route path="/admin/approvals" element={<ProtectedRoute><ApprovalsPage key="joining" /></ProtectedRoute>} />
+          <Route path="/admin/applications" element={<ProtectedRoute><ApprovalsPage key="events" /></ProtectedRoute>} />
           <Route 
             path="/admin/users" 
             element={

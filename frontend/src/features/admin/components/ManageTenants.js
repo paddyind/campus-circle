@@ -110,6 +110,7 @@ const ManageTenants = () => {
   const eventStorage = features.event_storage !== false;
   const calendarImport = features.calendar_import !== false;
   const calendarView = features.calendar_view !== false;
+  const openEvents = features.open_events !== false;
 
   const handleFeatureToggle = (key, value) => {
     const nextFeatures = { ...features, [key]: value };
@@ -196,6 +197,16 @@ const ManageTenants = () => {
                 />
                 <span className="text-sm font-medium text-gray-900">Calendar View</span>
                 <span className="text-xs text-gray-500">Month view and split-panel event list</span>
+              </label>
+              <label className="flex items-center gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={openEvents}
+                  onChange={(e) => handleFeatureToggle('open_events', e.target.checked)}
+                  className="rounded border-gray-300 h-4 w-4"
+                />
+                <span className="text-sm font-medium text-gray-900">Inter-school Events</span>
+                <span className="text-xs text-gray-500">Show events that are open to other schools, and take applications</span>
               </label>
             </div>
           </div>

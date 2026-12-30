@@ -71,3 +71,12 @@ export const apiCall = async (endpoint, { method = 'GET', body } = {}) => {
   }
   return data;
 };
+
+/** Save a file that needs a login. Throws an Error worded for the user. */
+export const downloadFile = async (endpoint, filename) => {
+  const response = await fetch(getApiUrl(endpoint), { headers: getApiHeaders(localStorage.getItem(TOKEN_STORAGE_KEY)) }).catch(() => null);
+  if (!response?.ok) throw new Error('The file could not be downloaded. Please try again.');
+  const url = URL.createObjectURL(await response.blob());
+  Object.assign(document.createElement('a'), { href: url, download: filename || 'download' }).click();
+  URL.revokeObjectURL(url);
+};

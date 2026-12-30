@@ -2,40 +2,14 @@
 """Walks through joining a school against the throwaway demo backend: infra/demo/stack.sh up, then run this."""
 import json
 import subprocess
-import urllib.error
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
-from pathlib import Path
 
-API = "http://localhost:3191/api"
+from demo_api import call, check, finish, reseed
+
 EVENT = "bbbbbbbb-0000-4000-8000-000000000001"
 ADMIN, MEERA = "priya@example.com", "meera@example.com"
 YEAR = date.today().year
-failed = 0
-
-
-def call(method, path, who=None, body=None, tenant="demo-circle"):
-    headers = {"Content-Type": "application/json", "X-Tenant": tenant}
-    if who:
-        headers["Authorization"] = f"Bearer {who}"  # the stand-in sign-in uses the email as token
-    req = urllib.request.Request(API + path, method=method, headers=headers, data=json.dumps(body).encode() if body is not None else None)
-    try:
-        with urllib.request.urlopen(req) as r:
-            return r.status, json.loads(r.read() or "null")
-    except urllib.error.HTTPError as e:
-        return e.code, json.loads(e.read() or "null")
-
-
-def check(name, got, want):
-    global failed
-    is_answer = isinstance(want, int) and isinstance(got, tuple)  # compare the HTTP status
-    ok = (got[0] if is_answer else got) == want
-    failed += not ok
-    print("ok  " if ok else "FAIL", name, "" if ok else f"-> {got}, expected {want}")
-    return got[1] if is_answer else got
-
-
 def waiting(kind, name, status="pending"):
     return next((p for p in call("GET", f"/approvals/?status={status}", ADMIN)[1] if p["kind"] == kind and p["full_name"] == name), None)
 
@@ -44,7 +18,7 @@ def decide(person, decision, **more):
     return call("POST", f"/approvals/{person['kind']}/{person['id']}", ADMIN, {"decision": decision, **more})
 
 
-subprocess.run([str(Path(__file__).with_name("stack.sh")), "reseed"], check=True)
+reseed()
 n = subprocess.run(["date", "+%s"], capture_output=True, text=True).stdout.strip()
 PARENT, TEEN, ADULT = f"anil{n}@example.com", f"riya{n}@example.com", f"sam{n}@example.com"
 pw = {"password": "a-good-password"}
@@ -137,6 +111,4 @@ check("new code works", call("GET", f"/users/register/school?code={new}"), 200)
 check("sign-up closed", call("DELETE", "/approvals/join-code", ADMIN), 200)
 check("closed code refused", call("GET", f"/users/register/school?code={new}"), 404)
 
-subprocess.run([str(Path(__file__).with_name("stack.sh")), "reseed"], check=True)
-print("All good." if not failed else f"{failed} failed.")
-raise SystemExit(bool(failed))
+finish()

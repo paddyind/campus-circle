@@ -31,7 +31,10 @@ const toUser = (profile) => ({
 });
 
 /** True while the school hasn't approved this person: they only see their own application. */
-export const selectIsWaiting = (state) => Boolean(state.auth.user && state.auth.user.approvalStatus !== 'approved');
+export const selectIsWaiting = (state) => Boolean(state.auth.user && !['approved', 'guest'].includes(state.auth.user.approvalStatus));
+
+/** Someone without a school here: they can only apply for open events. */
+export const selectIsGuest = (state) => state.auth.user?.role === 'guest';
 
 // Login with Supabase
 export const loginUser = createAsyncThunk('auth/loginUser', async (credentials, { rejectWithValue }) => {
@@ -96,7 +99,7 @@ export const loginUser = createAsyncThunk('auth/loginUser', async (credentials, 
   }
 });
 
-/** Sign up as "parent" or "student" with the school's join code, then log in. The school still has to approve. */
+/** Sign up as "parent" or "student" with the school's join code, or as "guest" without one, then log in. */
 export const signUp = createAsyncThunk('auth/signUp', async ({ role, ...details }, { dispatch, rejectWithValue }) => {
   try {
     await apiCall(`/users/register/${role}`, { method: 'POST', body: details });

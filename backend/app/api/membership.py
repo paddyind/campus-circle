@@ -4,10 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.auth.dependencies import get_current_user
 from app.core.accounts import create_or_confirm_account
 from app.core.config import ALLOWED_EMAIL_DOMAINS
-from app.core.database import execute_query, execute_query_one, execute_query_one_public, transaction
+from app.core.database import execute_query, execute_query_one, execute_query_one_public, execute_query_public, transaction
 from app.core.membership import ADULT_AGE, OWN_LOGIN_AGE, age_on, clean_join_code
 from app.core.tenant import set_current_tenant
-from app.schemas import ApplicationUpdate, ConsentAnswer, ParentCreate, StudentCreate
+from app.schemas import ApplicationUpdate, ConsentAnswer, GuestCreate, ParentCreate, StudentCreate
 
 router = APIRouter()
 
@@ -112,6 +112,23 @@ def register_student(user_data: StudentCreate):
             (user_id, user_id, user_data.email, user_data.full_name, user_data.dob, user_data.school_id,
              user_data.class_id, user_data.parent_email))
     return {"message": "Signed up. The school will check your details."}
+
+
+def guest_profile(user_id: str) -> dict | None:
+    """Someone from a school that doesn't use CampusCircle. They belong to no school here."""
+    row = execute_query_one_public("SELECT id, email, full_name, phone FROM public.guests WHERE id = %s", (user_id,))
+    return dict(row) if row else None
+
+
+@router.post("/register/guest", status_code=201)
+def register_guest(user_data: GuestCreate):
+    """No join code and no approval: a guest account opens nothing except applying for open events."""
+    user_id = create_or_confirm_account(user_data.email, user_data.password, user_data.full_name)
+    execute_query_public(
+        """INSERT INTO public.guests (id, email, full_name, phone) VALUES (%s, %s, %s, %s)
+           ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, full_name = EXCLUDED.full_name, phone = EXCLUDED.phone""",
+        (user_id, user_data.email, user_data.full_name, user_data.phone))
+    return {"message": "Signed up. You can now apply for open events."}
 
 
 @router.get("/me/schools")

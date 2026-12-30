@@ -19,6 +19,7 @@ const LoginPage = () => {
   };
 
   if (isAuthenticated && user?.role) {
+    if (location.state?.next) return <Navigate to={location.state.next} replace />;
     if (user.role === 'admin') return <Navigate to="/dashboard/admin" replace />;
     if (user.role === 'parent') return <Navigate to="/dashboard/parent" replace />;
     if (user.role === 'student') return <Navigate to="/dashboard/student" replace />;
@@ -176,6 +177,9 @@ const LoginPage = () => {
               <Link to="/register/student" className="font-medium text-indigo-600 hover:text-indigo-500">
                 Register as Student
               </Link>
+            </p>
+            <p className="text-sm text-gray-600 mt-2">
+              From another school? See <Link to="/open-events" className="font-medium text-indigo-600 hover:text-indigo-500">open events</Link>
             </p>
           </div>
         </form>

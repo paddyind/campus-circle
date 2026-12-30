@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { getApiUrl, getApiHeaders } from '../../../api/client';
+import EventRulesFields, { RULE_DEFAULTS, rulesFromEvent, rulesPayload } from './EventRulesFields';
 
 const emptyEventForm = () => ({
   title: '',
@@ -13,7 +14,11 @@ const emptyEventForm = () => ({
   max_registrations: '',
   is_published: true,
   registration_cancellation_cutoff: '',
+  ...RULE_DEFAULTS,
 });
+
+// The server's checks answer with a list, e.g. when the lowest age is above the highest
+const errorText = ({ detail }, fallback) => (Array.isArray(detail) ? detail[0]?.msg?.replace('Value error, ', '') : detail) || fallback;
 
 const ManageEvents = () => {
   const { token, currentTenant } = useSelector((state) => state.auth);
@@ -204,6 +209,7 @@ const ManageEvents = () => {
       max_registrations: event.max_registrations != null ? String(event.max_registrations) : '',
       is_published: event.is_published !== false,
       registration_cancellation_cutoff: cutoff,
+      ...rulesFromEvent(event, toLocalInput),
     });
     setEditingEventId(event.id);
     setFormError(null);
@@ -257,6 +263,7 @@ const ManageEvents = () => {
       location: eventForm.location.trim() || null,
       school_id: eventForm.school_id || null,
       is_published: eventForm.is_published,
+      ...rulesPayload(eventForm),
     };
     if (eventForm.start_time) payload.start_time = new Date(eventForm.start_time).toISOString();
     if (eventForm.end_time) payload.end_time = new Date(eventForm.end_time).toISOString();
@@ -290,7 +297,7 @@ const ManageEvents = () => {
       });
       if (!response.ok) {
         const err = await response.json().catch(() => ({}));
-        throw new Error(err.detail || 'Failed to create event');
+        throw new Error(errorText(err, 'Failed to create event'));
       }
       setShowCreateModal(false);
       fetchEvents();
@@ -320,7 +327,7 @@ const ManageEvents = () => {
       });
       if (!response.ok) {
         const err = await response.json().catch(() => ({}));
-        throw new Error(err.detail || 'Failed to update event');
+        throw new Error(errorText(err, 'Failed to update event'));
       }
       setShowEditModal(false);
       setEditingEventId(null);
@@ -420,6 +427,7 @@ const ManageEvents = () => {
         />
         <p className="text-xs text-gray-500 mt-1">After this time, parents/students cannot cancel registration. Leave empty to use event start time.</p>
       </div>
+      <EventRulesFields form={eventForm} onChange={handleEventFormChange} />
       <div className="flex items-center">
         <input
           type="checkbox"
@@ -481,6 +489,7 @@ const ManageEvents = () => {
           {events.map((event) => (
             <div key={event.id} className="bg-white rounded-lg shadow-lg p-6">
               <h3 className="text-xl font-bold text-gray-900 mb-2">{event.title}</h3>
+              {event.audience === 'open' && <p className="mb-2"><span className="px-2 py-1 rounded text-xs font-semibold bg-green-100 text-green-800">Open to other schools</span></p>}
               <p className="text-gray-600 text-sm mb-4">{event.description}</p>
               <div className="space-y-2 mb-4">
                 {event.start_time && (

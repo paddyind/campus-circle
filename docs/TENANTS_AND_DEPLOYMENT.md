@@ -152,6 +152,7 @@ Demo-Circle admins manage **only the Demo-Circle tenant** (users, schools, event
 | `database/003_tenants_multitenancy.sql` | Creates `public.tenants`, `public.super_admins`, Demo-BHIS schemas, and BHIS seed data. Run after 001 and 002. |
 | `database/004_event_resources_and_features.sql` | Creates `event_resources` table (both schemas) and tenant feature flags. Run after 003. |
 | `database/005_membership_approval.sql` | Join codes, approval status, parent consent and approval history, for every tenant. Run after 004. |
+| `database/006_inter_school_events.sql` | Event rules, `event_applications` for every tenant, and `public.guests`. Run after 005. |
 | `infra/scripts/run.sh setup_test_users` | Demo users for **Demo-Circle** and **Demo-BHIS** in Supabase Auth and per-tenant auth/app schemas. Run **after** migrations (003 for BHIS). |
 | `infra/scripts/setup_tenant_users.py <slug>` | Create/sync users for **one tenant** only (e.g. `demo-bhis`). Use after migrations so that tenant’s auth schema exists; ensures users appear in e.g. `campus_bhis_auth.users`. |
 

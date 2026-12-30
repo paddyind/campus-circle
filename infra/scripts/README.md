@@ -64,6 +64,7 @@ The videos on `/tour` are filmed by a script, against a private throwaway backen
 | 003_tenants_multitenancy.sql | `public.tenants`, `public.super_admins`, Demo-BHIS schema + seed |
 | 004_event_resources_and_features.sql | `event_resources` table (both schemas), tenant feature flags |
 | 005_membership_approval.sql | Join codes, approval status, parent consent, approval history |
+| 006_inter_school_events.sql | Event rules, applications from other schools, guest accounts (`public.guests`) |
 
 Order is fixed in `db.py`; do not skip or reorder.
 

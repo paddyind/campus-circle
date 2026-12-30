@@ -33,7 +33,7 @@ flowchart LR
 | **Phone apps** | The same web app packed with Capacitor. The Mac's Wi-Fi address is built into the app |
 | **Backend** | FastAPI in container `campus-circle-backend`. The only part that talks to the database. Plain SQL through psycopg2 |
 | **Sign-in** | Supabase Auth. The backend asks Supabase about every login token |
-| **Database** | Supabase Postgres. Schemas `campus_circle` and `campus_bhis` (plus `_auth`), and shared tables `public.tenants` and `public.super_admins` |
+| **Database** | Supabase Postgres. Schemas `campus_circle` and `campus_bhis` (plus `_auth`), and shared tables `public.tenants`, `public.super_admins` and `public.guests` |
 | **Event files** | Docker volume `campus_circle_storage`, in folders by school and event |
 | **Secrets** | `.env` on the Mac, never in git |
 | **Checks** | GitHub Actions builds and tests every push. Nothing is deployed from there |
@@ -44,6 +44,8 @@ flowchart LR
 2. The backend picks the school from the `X-Tenant` header, only if the person belongs to it. Otherwise it uses the person's own school.
 3. If the school hasn't approved the person, everything except their own application is refused.
 4. The route checks the role, then reads and writes only that school's schema.
+
+One exception: `/api/open-events` works across schools, for [inter-school events](INTER_SCHOOL_EVENTS.md). It gives out only public notices and a person's own applications.
 
 More: [AUTH_AND_REGISTRATION.md](AUTH_AND_REGISTRATION.md), [TENANTS_AND_DEPLOYMENT.md](TENANTS_AND_DEPLOYMENT.md), [DATABASE.md](DATABASE.md).
 

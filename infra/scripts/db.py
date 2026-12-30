@@ -4,10 +4,10 @@ Campus Circle database: run migrations and manage DB using .env credentials.
 Use this to apply schema/seed to Supabase or local Postgres without opening SQL editor.
 
 Usage:
-  ./infra/scripts/run.sh db migrate   # Run 001–005 (idempotent). run.sh uses .venv + backend/requirements.txt.
+  ./infra/scripts/run.sh db migrate   # Run 001–006 (idempotent). run.sh uses .venv + backend/requirements.txt.
   ./infra/scripts/run.sh db setup     # Migrate + create demo users (Demo-Circle, Demo-BHIS) + super admin (one-time/fresh install).
   ./infra/scripts/run.sh db demo-dates  # Move the demo events so they are upcoming again (demo events only).
-  ./infra/scripts/run.sh db reset     # Drop app schemas, then run 001–005 (fresh DB).
+  ./infra/scripts/run.sh db reset     # Drop app schemas, then run 001–006 (fresh DB).
   ./infra/scripts/run.sh db backup    # Dump all tenants + sign-in accounts to database/backup/ (needs Docker)
   ./infra/scripts/run.sh db restore <path>   # Put a .dump backup back (asks first), or run a .sql file
 """
@@ -64,7 +64,7 @@ def run_sql_file(conn, filepath):
 
 def run_migrations(conn, paths_only=False):
     order = ["001_schema.sql", "002_seed.sql", "003_tenants_multitenancy.sql", "004_event_resources_and_features.sql",
-             "005_membership_approval.sql"]
+             "005_membership_approval.sql", "006_inter_school_events.sql"]
     for name in order:
         path = DATABASE_DIR / name
         if not path.exists():

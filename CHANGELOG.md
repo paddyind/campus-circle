@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Inter-school events:** an organizer can open an event to other schools and set who can take part (age, grade, deadline, places for each school, invited schools). Visitors see a short notice under Open events. Parents apply from their own school's account or with a guest account, and the organizer approves every guest under Manage → Approvals. The rules also hold for the school's own members, whose registrations can need approval too. See `docs/INTER_SCHOOL_EVENTS.md`. Needs `database/006_inter_school_events.sql`.
+- **Tour:** a video about taking part in another school's event.
 - **Approval to join:** people sign up with their school's join code and wait until an admin approves them under Manage → Approvals. The admin sees age, school and grade, ticks what was checked outside the app, and can ask a question. Every decision is kept with name and time. Students under 18 also need a parent's approval. Existing people stay approved. Needs `database/005_membership_approval.sql`.
 - **Tour:** a video about joining a school.
 - **Tour:** public page (`/tour`) with three short captioned videos: what CampusCircle is, for parents, for schools. Linked from the menu, home and Help. Filmed from the real screens with made-up people by `infra/demo/` (see its scripts), so they can be filmed again when screens change.
@@ -29,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Login tokens:** the backend accepts a token only when Supabase confirms it. Before, a token Supabase rejected (or couldn't check) was read without verification, so anyone could pose as any user. Now a bad token gets 401 and an unreachable Supabase gets 503, both readable by the browser (CORS headers included).
 
 ### Fixed
+- **Event page:** a refused registration shows the reason next to the event instead of replacing the whole page.
 - **Full events:** the server now refuses registrations when all places are taken, also when several people press at once.
 - **Student sign-up** asks for the date of birth. Before, it saved 1 January of a guessed year.
 - **BHIS login** no longer depends on "bhis" being in the email address.

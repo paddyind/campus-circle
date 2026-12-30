@@ -97,14 +97,14 @@ export const registerForEvent = createAsyncThunk(
         
         // If already registered, treat it as success and return the event ID
         if (response.status === 400 && errorMessage.includes('already registered')) {
-          return eventId; // Return event ID so it gets added to registeredEvents
+          return { eventId, status: 'registered' }; // so it gets added to registeredEvents
         }
         
         return rejectWithValue(errorMessage);
       }
 
       const data = await response.json();
-      return data.event_id || eventId;
+      return { eventId: data.event_id || eventId, status: data.status };
     } catch (error) {
       if (error.name === 'TypeError' && error.message.includes('fetch')) {
         return rejectWithValue('Unable to connect to server. Please check your connection.');
@@ -230,16 +230,8 @@ const eventsSlice = createSlice({
         state.registeredEvents = action.payload ? action.payload.map(event => event.id) : [];
       })
       .addCase(registerForEvent.fulfilled, (state, action) => {
-        // Add event ID to registeredEvents if not already present
-        if (action.payload && !state.registeredEvents.includes(action.payload)) {
-          state.registeredEvents.push(action.payload);
-        }
-        // Clear error on successful registration
-        state.error = null;
-      })
-      .addCase(registerForEvent.rejected, (state, action) => {
-        // Set error message for failed registration
-        state.error = action.payload;
+        const { eventId, status } = action.payload; // "pending": the organizer still has to approve
+        if (status !== 'pending' && !state.registeredEvents.includes(eventId)) state.registeredEvents.push(eventId);
       })
       .addCase(fetchEventRegistrations.pending, (state) => {
         state.currentEventRegistrations.loading = true;

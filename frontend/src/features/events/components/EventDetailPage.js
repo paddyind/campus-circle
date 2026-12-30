@@ -1,11 +1,13 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useParams, Link, useLocation } from 'react-router-dom';
-import { getApiUrl, getApiHeaders } from '../../../api/client';
+import { apiCall, getApiUrl, getApiHeaders } from '../../../api/client';
 import { fetchEventById, registerForEvent, cancelRegistration } from '../eventsSlice';
 import { fetchMyEvents } from '../../dashboard/dashboardSlice';
 import ChildSelectionModal from './ChildSelectionModal';
 import RegistrationsModal from './RegistrationsModal';
+import { ApprovalBadge } from '../../joining/fields';
+import { formatDeadline, whoCanApply } from '../../interschool/rules';
 
 const EventDetailPage = () => {
   const { id } = useParams();
@@ -22,6 +24,8 @@ const EventDetailPage = () => {
   const [showRegistrationsModal, setShowRegistrationsModal] = useState(false);
   const [cancelError, setCancelError] = useState(null);
   const [myRegistrations, setMyRegistrations] = useState([]);
+  const [myApplications, setMyApplications] = useState([]); // where the organizer approves each registration
+  const [registerError, setRegisterError] = useState('');
   const [resources, setResources] = useState([]);
   const [resourcesLoading, setResourcesLoading] = useState(false);
   const [uploadCategory, setUploadCategory] = useState('details');
@@ -121,10 +125,21 @@ const EventDetailPage = () => {
       .catch(() => setMyRegistrations([]));
   }, [token, id, registeredEvents]);
 
-  const register = (studentId = null) =>
-    dispatch(registerForEvent({ eventId: id, studentId })).then((result) => {
-      if (registerForEvent.fulfilled.match(result)) dispatch(fetchEventById(id)); // new seat count
+  const loadApplications = useCallback(() => {
+    if (!token || isAdmin) return;
+    apiCall('/open-events/mine').then((all) => setMyApplications(all.filter((a) => a.event_id === id && a.status !== 'approved'))).catch(() => {});
+  }, [token, id, isAdmin]);
+  useEffect(() => { loadApplications(); }, [loadApplications]);
+
+  const register = (studentId = null) => {
+    setRegisterError('');
+    return dispatch(registerForEvent({ eventId: id, studentId })).then((result) => {
+      if (registerForEvent.fulfilled.match(result)) {
+        dispatch(fetchEventById(id)); // new seat count
+        loadApplications();
+      } else setRegisterError(result.payload || 'Failed to register');
     });
+  };
 
   const handleRegister = () => {
     if (isParent) {
@@ -260,6 +275,26 @@ const EventDetailPage = () => {
             </div>
           )}
 
+          {(whoCanApply(currentEvent).length > 0 || currentEvent.application_deadline || currentEvent.needs_approval || currentEvent.audience === 'open') && (
+            <div className="mb-6">
+              <h2 className="text-xl font-semibold text-gray-800 mb-2">Who can take part</h2>
+              <ul className="text-gray-600 list-disc list-inside">
+                {whoCanApply({ ...currentEvent, max_per_school: null }).map((t) => <li key={t}>{t}</li>)}
+                {currentEvent.application_deadline && <li>Register by {formatDeadline(currentEvent.application_deadline)}</li>}
+                {currentEvent.needs_approval && <li>The organizer approves each registration</li>}
+                {currentEvent.audience === 'open' && <li>Children from other schools can take part too</li>}
+              </ul>
+            </div>
+          )}
+
+          {myApplications.map((a) => (
+            <p key={a.id} className="mb-3 p-3 bg-gray-50 rounded-lg text-gray-800">
+              {a.full_name}: <ApprovalBadge status={a.status} />{' '}
+              <Link to="/my-applications" className="text-indigo-600 hover:underline">My applications</Link>
+            </p>
+          ))}
+          {registerError && <p role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{registerError}</p>}
+
           {cancelError && (
             <div className="mt-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{cancelError}</div>
           )}
@@ -338,7 +373,7 @@ const EventDetailPage = () => {
                             className="text-sm border border-gray-300 rounded px-2 py-1.5"
                           >
                             <option value="public">Everyone at school</option>
-                            <option value="participants">Participants only</option>
+                            <option value="participants">Participants only (guests too)</option>
                             <option value="private">Organizers only</option>
                           </select>
                         </div>

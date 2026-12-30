@@ -6,7 +6,9 @@ from app.core.database import execute_query_one, execute_query, transaction, use
 from app.core.tenant_resolution import is_super_admin, get_all_tenants
 from app.core.service_errors import SERVICE_UNAVAILABLE_MESSAGE, is_service_unavailable
 from app.auth.dependencies import get_current_user
-from app.api.membership import check_grade
+from app.api.applications import apply_as_member
+from app.api.events import EVENT_SQL, _event_to_response
+from app.api.membership import check_grade, guest_profile
 from app.core.membership import OWN_LOGIN_AGE, age_on
 
 router = APIRouter()
@@ -120,7 +122,8 @@ async def login(credentials: UserLogin):
 
         # An account alone is not enough: people join a school with its code (api/membership.py).
         user_id = auth_response.user.id
-        if not is_super_admin(user_id) and not any(user_exists_in_schema(x["schema_app"], user_id) for x in get_all_tenants()):
+        if not is_super_admin(user_id) and not any(user_exists_in_schema(x["schema_app"], user_id) for x in get_all_tenants()) \
+                and not guest_profile(user_id):
             raise HTTPException(status_code=403, detail="Your account isn't part of a school yet. Please sign up with your school's join code.")
 
         return {
@@ -182,6 +185,9 @@ async def get_my_profile(current_user: dict = Depends(get_current_user)):
             (user_id,)
         )
         if not user_row:
+            guest = guest_profile(user_id)
+            if guest:
+                return {**guest, "id": str(guest["id"]), "role": "guest", "approval_status": "guest"}
             raise HTTPException(status_code=404, detail="User not found in current tenant")
 
         role = user_row['role']
@@ -361,23 +367,9 @@ async def get_my_events(current_user: dict = Depends(get_current_user)):
         if not registrations:
             return []
 
-        event_ids = [reg['event_id'] for reg in registrations]
-        
-        # Fetch the actual events using direct PostgreSQL query
-        placeholders = ','.join(['%s'] * len(event_ids))
-        events = execute_query(
-            f"""SELECT id, school_id, title, description, 
-                TO_CHAR(start_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS start_time,
-                TO_CHAR(end_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS end_time,
-                location, is_published, max_registrations,
-                TO_CHAR(registration_cancellation_cutoff AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS registration_cancellation_cutoff
-                FROM campus_circle.events 
-                WHERE id IN ({placeholders}) AND is_published = TRUE
-                ORDER BY start_time""",
-            tuple(event_ids)
-        )
-        
-        return [dict(event) for event in events] if events else []
+        events = execute_query(EVENT_SQL + " WHERE e.id = ANY(%s::uuid[]) AND e.is_published = TRUE ORDER BY e.start_time",
+                               ([str(r["event_id"]) for r in registrations],))
+        return [_event_to_response(e) for e in events]
     except HTTPException:
         raise
     except Exception as e:
@@ -450,26 +442,8 @@ async def register_for_event(
         else:
             raise HTTPException(status_code=403, detail="Invalid user role for event registration")
         
-        with transaction() as run:
-            # Locking the event makes sign-ups for the last places wait for each other.
-            event = run("SELECT max_registrations FROM campus_circle.events WHERE id = %s FOR UPDATE", (event_id,))[0]
-            student = run("SELECT approval_status FROM campus_circle.students WHERE id = %s", (student_id_to_register,))
-            if not student:
-                raise HTTPException(status_code=404, detail="Student not found")
-            if student[0]["approval_status"] != "approved":
-                raise HTTPException(status_code=403, detail="The school still has to approve this child. You can register after that.")
-            registered = run("SELECT student_id FROM campus_circle.event_registrations WHERE event_id = %s", (event_id,))
-            if any(str(r["student_id"]) == str(student_id_to_register) for r in registered):
-                raise HTTPException(status_code=400, detail="This child is already registered for this event")
-            if event["max_registrations"] is not None and len(registered) >= event["max_registrations"]:
-                raise HTTPException(status_code=409, detail="This event is full.")
-            run("INSERT INTO campus_circle.event_registrations (student_id, event_id) VALUES (%s, %s)", (student_id_to_register, event_id))
-
-        # Return the registration
-        return {
-            "user_id": str(student_id_to_register),
-            "event_id": event_id
-        }
+        status = apply_as_member(event_id, str(student_id_to_register), current_user)
+        return {"user_id": str(student_id_to_register), "event_id": event_id, "status": status}
     except HTTPException:
         raise
     except Exception as e:
@@ -564,7 +538,10 @@ async def cancel_registration(
             "SELECT 1 FROM campus_circle.event_registrations WHERE event_id = %s AND student_id = %s",
             (event_id, student_id)
         )
-        if not existing:
+        withdrawn = execute_query(
+            """DELETE FROM campus_circle.event_applications WHERE event_id = %s AND student_id = %s AND NOT is_guest
+                 AND status <> 'declined' RETURNING id""", (event_id, student_id))
+        if not existing and not withdrawn:
             raise HTTPException(status_code=404, detail="Registration not found")
         execute_query(
             "DELETE FROM campus_circle.event_registrations WHERE event_id = %s AND student_id = %s",

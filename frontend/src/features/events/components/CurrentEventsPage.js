@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
-import { fetchEvents, registerForEvent } from '../eventsSlice';
+import { Link, useNavigate } from 'react-router-dom';
+import { fetchEvents } from '../eventsSlice';
 import { fetchMyEvents } from '../../dashboard/dashboardSlice';
 import { getApiBaseDisplayUrl } from '../../../api/client';
 import EventsCalendarView from './EventsCalendarView';
 
 const CurrentEventsPage = () => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { events, registeredEvents, loading, error } = useSelector((state) => state.events);
   const { token, user, currentTenant } = useSelector((state) => state.auth);
   const { profile } = useSelector((state) => state.dashboard);
@@ -28,22 +29,16 @@ const CurrentEventsPage = () => {
     dispatch(fetchMyEvents());
   }, [dispatch, token, currentTenant?.slug]);
 
-  const handleRegister = (eventId) => {
-    const isParent = user?.role === 'parent' || profile?.role === 'parent';
-    if (isParent) {
-      // For parents, they need to select a child, so navigate to event detail page
-      // The event detail page will show the child selection modal
-      window.location.href = `/events/${eventId}`;
-    } else {
-      // For students, register directly
-      dispatch(registerForEvent({ eventId }));
-    }
-  };
+  // The event page shows who can take part, and asks parents for the child
+  const handleRegister = (eventId) => navigate(`/events/${eventId}`);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 min-h-screen">
       <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">All Events</h1>
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">All Events</h1>
+          <Link to="/open-events" className="text-indigo-600 hover:underline text-sm font-semibold">Events at other schools →</Link>
+        </div>
         {calendarViewEnabled && (
           <div className="flex items-center gap-2">
             <span className="text-sm text-gray-600">View:</span>

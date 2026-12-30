@@ -7,6 +7,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 PEOPLE = {
     "meera@example.com": "aaaaaaaa-0000-4000-8000-000000000001",
     "priya@example.com": "aaaaaaaa-0000-4000-8000-000000000002",
+    "kiran@example.com": "aaaaaaaa-0000-4000-8000-000000000003",  # parent at Demo-BHIS
+    "zoya@example.com": "aaaaaaaa-0000-4000-8000-000000000004",  # student of 15 at Demo-BHIS
 }
 
 

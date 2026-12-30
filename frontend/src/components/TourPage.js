@@ -20,6 +20,11 @@ const VIDEOS = [
     text: 'Find an event and register your child. Cancel later if plans change.',
   },
   {
+    id: 'interschool',
+    title: "Taking part in another school's event",
+    text: 'Find an open competition, apply for your child, and see the answer. The host school approves every guest.',
+  },
+  {
     id: 'admin',
     title: 'For schools',
     text: 'Create an event, set the number of seats, share files and see who is coming.',

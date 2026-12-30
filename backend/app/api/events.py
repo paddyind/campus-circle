@@ -15,10 +15,22 @@ router = APIRouter(dependencies=[Depends(require_school_member)])
 # Max file size 50MB for prototype
 MAX_ATTACHMENT_SIZE = 50 * 1024 * 1024
 
+# One place for what an event looks like. Continue with WHERE; "e" is the event.
+EVENT_SQL = """
+    SELECT e.id, e.school_id, e.title, e.description, e.start_time, e.end_time, e.location, e.is_published, e.max_registrations,
+           e.registration_cancellation_cutoff, e.audience, e.needs_approval, e.application_deadline, e.min_age, e.max_age,
+           e.min_grade, e.max_grade, e.max_per_school, e.invited_tenants, e.public_notice,
+           (SELECT count(*) FROM campus_circle.event_registrations er WHERE er.event_id = e.id)
+           + (SELECT count(*) FROM campus_circle.event_applications a WHERE a.event_id = e.id AND a.is_guest AND a.status = 'approved')
+             AS current_registrations
+    FROM campus_circle.events e
+"""
+
+
 def _event_to_response(row):
     """Build event dict with ISO (UTC) times for API response."""
     d = dict(row)
-    for field in ("start_time", "end_time", "registration_cancellation_cutoff"):
+    for field in ("start_time", "end_time", "registration_cancellation_cutoff", "application_deadline"):
         if isinstance(d.get(field), datetime):
             d[field] = d[field].astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     if "current_registrations" in d:
@@ -29,18 +41,10 @@ def _event_to_response(row):
 async def create_event(event_data: EventCreate):
     try:
         data = event_data.dict()
-        data.setdefault("is_published", True)
-        if "registration_cancellation_cutoff" not in data or data["registration_cancellation_cutoff"] is None:
-            data["registration_cancellation_cutoff"] = None
-        query = """
-            INSERT INTO campus_circle.events (school_id, title, description, start_time, end_time, location, is_published, max_registrations, registration_cancellation_cutoff)
-            VALUES (%(school_id)s, %(title)s, %(description)s, %(start_time)s, %(end_time)s, %(location)s, %(is_published)s, %(max_registrations)s, %(registration_cancellation_cutoff)s)
-            RETURNING id, school_id, title, description, start_time, end_time, location, is_published, max_registrations, registration_cancellation_cutoff
-        """
-        result = execute_query_one(query, data)
-        if not result:
-            raise HTTPException(status_code=500, detail="Could not create event")
-        return _event_to_response({**dict(result), "current_registrations": 0})
+        columns = ", ".join(data)  # field names of EventCreate, never the caller's
+        result = execute_query_one(
+            f"INSERT INTO campus_circle.events ({columns}) VALUES ({', '.join(f'%({c})s' for c in data)}) RETURNING id", data)
+        return await get_event(str(result["id"]))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -181,32 +185,10 @@ async def delete_school(school_id: str, _=Depends(RoleChecker(["admin"]))):
 async def get_events():
     try:
         # Only show current (ongoing) and future events, exclude past events. LIMIT for safety at scale.
-        query = """
-            SELECT 
-                e.id, e.school_id, e.title, e.description, 
-                TO_CHAR(e.start_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS start_time,
-                TO_CHAR(e.end_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS end_time,
-                e.location, e.is_published,
-                e.max_registrations,
-                TO_CHAR(e.registration_cancellation_cutoff AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS registration_cancellation_cutoff,
-                COALESCE(COUNT(er.id), 0) AS current_registrations
-            FROM campus_circle.events e
-            LEFT JOIN campus_circle.event_registrations er ON e.id = er.event_id
-            WHERE e.is_published = TRUE 
-                AND (e.end_time IS NULL OR e.end_time >= NOW())
-            GROUP BY e.id, e.school_id, e.title, e.description, e.start_time, e.end_time, e.location, e.is_published, e.max_registrations, e.registration_cancellation_cutoff
-            ORDER BY e.start_time
-            LIMIT 500
-        """
-        results = execute_query(query)
-        events = []
-        for row in results:
-            event_dict = dict(row)
-            # Ensure current_registrations is an integer
-            if 'current_registrations' in event_dict:
-                event_dict['current_registrations'] = int(event_dict['current_registrations'])
-            events.append(event_dict)
-        return events
+        rows = execute_query(EVENT_SQL + """
+            WHERE e.is_published = TRUE AND (e.end_time IS NULL OR e.end_time >= NOW())
+            ORDER BY e.start_time LIMIT 500""")
+        return [_event_to_response(r) for r in rows]
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -220,24 +202,10 @@ async def get_event(event_id: str):
         except ValueError:
             raise HTTPException(status_code=400, detail=f"Invalid event ID format: {event_id}. Expected UUID.")
         
-        query = """
-            SELECT 
-                e.id, e.school_id, e.title, e.description, 
-                TO_CHAR(e.start_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS start_time,
-                TO_CHAR(e.end_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS end_time,
-                e.location, e.is_published,
-                e.max_registrations,
-                TO_CHAR(e.registration_cancellation_cutoff AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS registration_cancellation_cutoff,
-                COALESCE(COUNT(er.id), 0) AS current_registrations
-            FROM campus_circle.events e
-            LEFT JOIN campus_circle.event_registrations er ON e.id = er.event_id
-            WHERE e.id = %s
-            GROUP BY e.id, e.school_id, e.title, e.description, e.start_time, e.end_time, e.location, e.is_published, e.max_registrations, e.registration_cancellation_cutoff
-        """
-        result = execute_query_one(query, (event_id,))
+        result = execute_query_one(EVENT_SQL + " WHERE e.id = %s", (event_id,))
         if not result:
             raise HTTPException(status_code=404, detail="Event not found")
-        return dict(result)
+        return _event_to_response(result)
     except HTTPException:
         raise
     except Exception as e:
@@ -277,14 +245,18 @@ async def get_event_registrations(
             LEFT JOIN campus_circle.parents p ON ps.parent_id = p.id
             WHERE er.event_id = %s
             GROUP BY er.registered_at, s.id, s.full_name, s.status, c.name, sch.name
-            ORDER BY er.registered_at DESC
+            UNION ALL
+            SELECT a.updated_at, a.full_name, 'guest', a.grade, a.school_name, a.applicant_name, a.applicant_email, a.applicant_phone
+            FROM campus_circle.event_applications a
+            WHERE a.event_id = %s AND a.is_guest AND a.status = 'approved'
+            ORDER BY 1 DESC
             LIMIT %s OFFSET %s
         """
-        registrations = execute_query(query, (event_id, limit, offset))
+        registrations = execute_query(query, (event_id, event_id, limit, offset))
 
         # Get total count for pagination
-        count_query = "SELECT COUNT(*) as total FROM campus_circle.event_registrations WHERE event_id = %s"
-        total_count = execute_query_one(count_query, (event_id,))
+        total_count = execute_query_one(
+            f"SELECT x.current_registrations AS total FROM ({EVENT_SQL} WHERE e.id = %s) x", (event_id,))
 
         return {
             "registrations": [dict(reg) for reg in registrations] if registrations else [],

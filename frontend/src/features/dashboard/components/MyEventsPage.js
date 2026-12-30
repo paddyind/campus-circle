@@ -94,12 +94,11 @@ const MyEventsPage = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <div className="flex justify-between items-center mb-8">
         <h1 className="text-3xl font-bold text-gray-900">My Registered Events</h1>
-        <Link 
-          to="/events" 
-          className="text-indigo-600 hover:text-indigo-700 font-semibold text-sm"
-        >
-          Browse All Events →
-        </Link>
+        <div className="flex flex-wrap gap-x-6 gap-y-2 text-indigo-600 font-semibold text-sm">
+          <Link to="/events" className="hover:text-indigo-700">Browse All Events →</Link>
+          <Link to="/open-events" className="hover:text-indigo-700">Events at other schools →</Link>
+          <Link to="/my-applications" className="hover:text-indigo-700">My applications →</Link>
+        </div>
       </div>
       
       {loading && (

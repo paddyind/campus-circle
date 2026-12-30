@@ -1,6 +1,6 @@
 # CampusCircle roadmap
 
-One place for what is done, what is next and why. Status: R1 done, R2 built, R3 next (2026-12-30). The app runs on the owner's Mac with the database in Supabase; it moves online when there is a need. Setup today and target: [ARCHITECTURE.md](ARCHITECTURE.md).
+One place for what is done, what is next and why. Status: R1 to R3 done, R4 next (2026-12-30). The app runs on the owner's Mac with the database in Supabase; it moves online when there is a need. Setup today and target: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Goal
 
@@ -31,7 +31,8 @@ Both use the same steps: **Waiting → Approved / Declined / More information ne
 - An event is **School only** (default) or **Open to other schools**. Only the organizer can open it.
 - The public notice of an open event shows title, date, place, who can apply and the deadline. Never participants, files or contact details of children.
 - The organizer sets the rules: age range, grades, invited schools (or any), places in total and per school, deadline.
-- A guest's application lives in the host school's data, with the role `guest`. This fits today's design: one login can already belong to several schools, each with its own schema.
+- A guest's application lives in the host school's data, but the guest never becomes a user there. Children of another school on CampusCircle come with that school's approval; others apply with a guest account.
+- How it works: [INTER_SCHOOL_EVENTS.md](INTER_SCHOOL_EVENTS.md).
 - Later: a teacher registers a whole team, results, certificates.
 
 ## Releases
@@ -40,9 +41,9 @@ Both use the same steps: **Waiting → Approved / Declined / More information ne
 |---|---|---|---|
 | R0 | **Safe base**: backup, login and token checks, private events, working event files, Android build and icon | Ready to build on | Done 2026-12-29 |
 | R1 | **Show what it is**: public Tour page with videos, open Help, upcoming demo events, own icons on web and iPhone | Visitors understand the product without an account | Done |
-| R2 | **Approval to join**: join codes, waiting screen, approval screen with offline checks, parental consent | Only checked people get in | Built |
-| R3 | **Inter-school events**: open events, guests, eligibility rules, application approval. Built and shown with the two demo schools | Other schools can take part | Next |
-| R4 | **Ready to move**: own development database, automatic backup, address settings, file storage | Moving becomes a small step; safer on the Mac too | |
+| R2 | **Approval to join**: join codes, waiting screen, approval screen with offline checks, parental consent | Only checked people get in | Done 2026-12-30 |
+| R3 | **Inter-school events**: open events, guests, eligibility rules, application approval. Built and shown with the two demo schools | Other schools can take part | Done 2026-12-30 |
+| R4 | **Ready to move**: own development database, automatic backup, address settings, file storage | Moving becomes a small step; safer on the Mac too | Next |
 | R5 | **New school in minutes**: create a school from the app, own address and logo, limits per school | The SaaS model | |
 | R6 | **Notifications**: approved, declined, event changed, reminder (email first, then app) | People don't have to keep checking | |
 | R7 | **Plans and stores**: plans and payment, Play Store and App Store | Sell it | |
@@ -57,9 +58,9 @@ Short, no voice, with captions, recorded from the real screens with made-up name
 |---|---|---|
 | What is CampusCircle? | 41 s | R1 |
 | Parent: add a child, find an event, register | 40 s | R1, again after R2 |
-| School admin: create an event, add files, see who registered | 46 s | R1, again after R2 |
+| School admin: create an event, add files, see who registered | 49 s | R1, again after R3 |
 | Joining your school and getting approved | 50 s | R2 |
-| Taking part in another school's event | 60 s | R3 |
+| Taking part in another school's event | 58 s | R3 |
 
 Demo events get dates relative to today, so the demo never looks empty. Recording is scripted, so a changed screen means running it again.
 
@@ -75,6 +76,15 @@ How it works: [AUTH_AND_REGISTRATION.md](AUTH_AND_REGISTRATION.md).
 
 Left for later: verified email addresses (R6, when the app can send email); joining the records when a child added by a parent turns 14 and signs up; a short privacy notice at sign-up. India's data protection rules (main duties expected from May 2027) are widely read as needing a parent's consent under 18: get proper legal advice before the first real school.
 
+### R3: inter-school events
+
+- [x] Rules for each event: age, grades, deadline, places for each school, invited schools
+- [x] Public notice, guest accounts, applications, My applications
+- [x] The organizer approves every guest, and members too if they want
+- [x] Video and Help
+
+Left for later: a teacher registers a whole team, results, certificates.
+
 ### R4: ready to move
 
 Useful on the Mac already, and needed before any move.
@@ -84,6 +94,7 @@ Useful on the Mac already, and needed before any move.
 - [ ] Allowed web addresses from settings instead of fixed in the code
 - [ ] Event files can live in private Supabase Storage (switch in settings)
 - [ ] Limit on login and sign-up attempts
+- [ ] Delete the details of guests a fixed time after the event
 - [ ] Demo accounts: own passwords, and the Help page no longer shows an admin login
 
 ### R5: schools (tenants)

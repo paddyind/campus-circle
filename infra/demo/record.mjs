@@ -5,7 +5,7 @@
  *   infra/scripts/docker-manage.sh dev          # the web app on http://localhost:3100
  *   infra/demo/stack.sh up                      # private demo backend, never the real data
  *   npm i --no-save playwright                  # once, or set PLAYWRIGHT_PATH to an existing install
- *   node infra/demo/record.mjs [overview joining parent admin]
+ *   node infra/demo/record.mjs [overview joining parent interschool admin]
  *   infra/demo/stack.sh down
  *
  * The app's API calls are sent to the demo backend, whatever address it was built with.
@@ -194,6 +194,62 @@ const VIDEOS = {
       await s.card("Welcome!", "Now the family sees the events and can register.", 3000);
     },
   },
+  interschool: {
+    layout: "phone", title: "Another school's event",
+    async run(s) {
+      const label = (text) => s.f.getByLabel(text, { exact: true });
+      await s.card("Taking part in another school's event", "Schools can open a competition to children from other schools.", 3200);
+      await s.uncover();
+      await s.open("/open-events");
+      await s.f.getByText("Inter-School Quiz").waitFor();
+      await s.say("Open events", "Anyone can read the short notice. No login needed.", 2800);
+      await s.tap(s.link("Details and apply"), 1500);
+      await s.say("Who can apply", "Age, grade, places for each school and the deadline.", 3200);
+      await s.tap(s.link("Make a guest account"), 900);
+      await s.say("A guest account", "For schools that don't use CampusCircle. Otherwise just log in.", 700);
+      await s.type(label("Your full name"), "Olga Reyes");
+      await s.type(label("Email"), `olga${Date.now() % 1000}@example.com`);
+      await s.type(label("Phone"), "555-0188");
+      await s.type(label("Password"), "demo-only");
+      await s.type(label("Repeat password"), "demo-only");
+      await s.tap(s.button("Sign up", true), 0);
+      await label("Full name of the participant").waitFor({ timeout: 20000 });
+      await s.say("Apply for your child", "Under 18, a parent has to do this.", 500);
+      await s.type(label("Full name of the participant"), "Mia Reyes");
+      await label("Date of birth").fill(`${new Date().getFullYear() - 10}-02-01`);
+      await s.type(label("School"), "Hill View School");
+      await label("Grade").selectOption("5");
+      await s.tap(s.f.getByLabel("I am the parent"), 500);
+      await s.say("You see what is sent", "Only this school gets it.", 500);
+      await s.tap(s.f.getByLabel(/^Send this to/), 900);
+      await s.tap(s.button("Apply", true), 0);
+      await s.f.getByText("Sent. The organizer").waitFor({ timeout: 20000 });
+      await s.say("Sent", "Now the organizer checks it.", 2600);
+      const guest = await s.f.evaluate(() => JSON.stringify(localStorage));
+      await s.card("Meanwhile, at the host school", "The organizer sees who applied.", 2200);
+      await s.f.evaluate(() => localStorage.clear());
+      await s.f.goto(APP);
+      await s.signIn("priya@example.com");
+      await s.open("/admin/applications");
+      const mia = s.f.locator("article", { has: s.f.getByRole("heading", { name: "Mia Reyes" }) });
+      await mia.waitFor({ timeout: 20000 });
+      await mia.evaluate((e) => e.scrollIntoView({ block: "start" }));
+      await s.say("The organizer checks", "The app checks age, grade and places. The rest is checked by phone or in person.", 0);
+      await s.uncover();
+      await s.wait(2600);
+      await s.tap(mia.getByLabel("School ID seen"), 600);
+      await s.tap(mia.getByLabel("Age proof seen"), 600);
+      await s.tap(mia.getByRole("button", { name: "Approve", exact: true }), 900);
+      await s.card("Back to the parent", "", 1200);
+      await s.f.evaluate((saved) => { localStorage.clear(); Object.entries(JSON.parse(saved)).forEach(([k, v]) => localStorage.setItem(k, v)); }, guest);
+      await s.f.goto(`${APP}/my-applications`);
+      await s.f.getByText("Three rounds").waitFor({ timeout: 20000 });
+      await s.say("Approved!", "Now the details and files of this event are there. Nothing else of the school.", 0);
+      await s.uncover();
+      await s.wait(4000);
+      await s.card("See you at the quiz", "Each school's people and other events stay private.", 3000);
+    },
+  },
   admin: {
     layout: "wide", title: "For schools",
     async run(s) {
@@ -214,6 +270,9 @@ const VIDEOS = {
       await s.say("Set a limit", "Registration closes when the seats are full.", 300);
       await s.type(s.field("Max registrations"), "60");
       await s.wait(600);
+      await s.say("Open it to other schools?", "Choose it here, with rules for age and grade. You approve every guest.", 300);
+      await s.f.getByLabel("Open to").evaluate((e) => e.scrollIntoView({ block: "center", behavior: "smooth" }));
+      await s.wait(2600);
       await s.tap(s.f.locator('form button[type="submit"]').last(), 2000);
       const mine = s.f.locator("div.bg-white", { has: s.f.locator("h3", { hasText: "Inter-house Quiz" }) }).last();
       await s.say("Published", "Parents and students see it right away.", 800);

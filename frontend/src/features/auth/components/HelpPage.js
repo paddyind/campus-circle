@@ -90,6 +90,14 @@ const HelpPage = () => {
               <p className="text-gray-600">Navigate to the "Events" page, browse available events, and click "Register" on any event you're interested in. You must be logged in to register.</p>
             </div>
             <div className="border-l-4 border-indigo-500 pl-4">
+              <h4 className="font-semibold text-gray-800 mb-2">Can my child take part in an event of another school?</h4>
+              <p className="text-gray-600">Yes, if that school opened the event. Look under <Link to="/open-events" className="text-indigo-600 hover:underline">Open events</Link> and apply there. If your own school doesn't use CampusCircle, make a guest account first. The other school checks every application, and you see its answer under <Link to="/my-applications" className="text-indigo-600 hover:underline">My applications</Link>. Under 18, a parent has to apply.</p>
+            </div>
+            <div className="border-l-4 border-indigo-500 pl-4">
+              <h4 className="font-semibold text-gray-800 mb-2">How does a school open an event to other schools?</h4>
+              <p className="text-gray-600">When creating or editing an event, choose "Our school and other schools" and set the rules: age, grade, deadline and places for each school. Anyone can then read a short notice. Applications arrive under Manage → Approvals → Taking part in events.</p>
+            </div>
+            <div className="border-l-4 border-indigo-500 pl-4">
               <h4 className="font-semibold text-gray-800 mb-2">Where can I see my registered events?</h4>
               <p className="text-gray-600">Once logged in, you can view all your registered events under the "My Events" menu. This includes both upcoming and past events you've registered for.</p>
             </div>
