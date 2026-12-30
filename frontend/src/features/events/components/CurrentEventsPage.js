@@ -69,7 +69,7 @@ const CurrentEventsPage = () => {
               <select
                 value={calendarPanelPosition}
                 onChange={(e) => setCalendarPanelPosition(e.target.value)}
-                className="ml-2 text-sm border border-gray-300 rounded-lg px-2 py-1.5"
+                className="hidden lg:block ml-2 text-sm border border-gray-300 rounded-lg px-2 py-1.5"
               >
                 <option value="right">Details left, calendar right</option>
                 <option value="left">Calendar left, details right</option>
@@ -131,7 +131,7 @@ const CurrentEventsPage = () => {
                           <svg className="w-4 h-4 mr-2 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                           </svg>
-                          <span className="font-semibold">Start: </span>
+                          <span className="font-semibold mr-1">Start:</span>
                           <span>{new Date(event.start_time).toLocaleString('en-US', { 
                             weekday: 'short', 
                             year: 'numeric', 
@@ -147,7 +147,7 @@ const CurrentEventsPage = () => {
                           <svg className="w-4 h-4 mr-2 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                           </svg>
-                          <span className="font-semibold">End: </span>
+                          <span className="font-semibold mr-1">End:</span>
                           <span>{new Date(event.end_time).toLocaleString('en-US', { 
                             weekday: 'short', 
                             year: 'numeric', 
@@ -163,7 +163,7 @@ const CurrentEventsPage = () => {
                           <svg className="w-4 h-4 mr-2 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                           </svg>
-                          <span className="font-semibold">Duration: </span>
+                          <span className="font-semibold mr-1">Duration:</span>
                           <span>{Math.round((new Date(event.end_time) - new Date(event.start_time)) / (1000 * 60 * 60))} hours</span>
                         </div>
                       )}

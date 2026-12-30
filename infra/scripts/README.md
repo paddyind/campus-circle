@@ -18,6 +18,7 @@ This runs **migrate** (001→004) then **demo users** (Demo-Circle + Demo-BHIS) 
 |------------|----------------|
 | `./infra/scripts/run.sh db setup` | `db.py setup` (migrate + users + super admin) |
 | `./infra/scripts/run.sh db migrate` | `db.py migrate` |
+| `./infra/scripts/run.sh db demo-dates` | `db.py demo-dates` (demo events become upcoming again; other events untouched) |
 | `./infra/scripts/run.sh db reset` | `db.py reset` |
 | `./infra/scripts/run.sh db backup` | `db.py backup` (all tenants + sign-in accounts; needs Docker) |
 | `./infra/scripts/run.sh db restore <path>` | `db.py restore` (asks first) |
@@ -49,6 +50,10 @@ This runs **migrate** (001→004) then **demo users** (Demo-Circle + Demo-BHIS) 
 | **iOS (Capacitor)** | `./infra/scripts/docker-manage.sh ios` | Build web, sync, open Xcode. Use `REACT_APP_API_URL` for device. |
 | **Fix cross-tenant users** | `./infra/scripts/run.sh fix_tenant_users` | Remove demo_* from campus_bhis, bhis_* from campus_circle. |
 | **Pre-deploy check** | `./infra/scripts/sanity-test.sh` | Used in CI |
+
+## Tour videos (infra/demo/)
+
+The videos on `/tour` are filmed by a script, against a private throwaway backend with made-up people. After changing a screen, film again: the steps are at the top of `infra/demo/record.mjs`.
 
 ## SQL migrations (database/)
 

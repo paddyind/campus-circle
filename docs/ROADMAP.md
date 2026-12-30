@@ -1,6 +1,6 @@
 # CampusCircle roadmap
 
-One place for what is done, what is next and why. Status: R1 in progress (2026-12-29).
+One place for what is done, what is next and why. Status: R1 built (2026-12-29), R2 next.
 
 ## Goal
 
@@ -39,7 +39,7 @@ Both use the same steps: **Waiting → Approved / Declined / More information ne
 | # | Release | What it gives | Status |
 |---|---|---|---|
 | R0 | **Safe base**: backup, login and token checks, private events, working event files, Android build and icon | Ready to build on | Done 2026-12-29 |
-| R1 | **Show what it is**: public Tour page with videos, open Help, upcoming demo events, own icons on web and iPhone | Visitors understand the product without an account | In progress |
+| R1 | **Show what it is**: public Tour page with videos, open Help, upcoming demo events, own icons on web and iPhone | Visitors understand the product without an account | Built |
 | R2 | **Approval to join**: join codes, waiting screen, approval screen with offline checks, parental consent | Only checked people get in | |
 | R3 | **Online**: hosting, separate development database, file storage, daily backup, spending alert | Reachable away from home | |
 | R4 | **Inter-school events**: open events, guests, eligibility rules, application approval | Other schools can take part | |
@@ -55,9 +55,9 @@ Short, no voice, with captions, recorded from the real screens with made-up name
 
 | Video | Length | Recorded in |
 |---|---|---|
-| What is CampusCircle? | 60–90 s | R1 |
-| Parent: add a child, find an event, register | 60 s | R1, again after R2 |
-| School admin: create an event, add files, see who registered | 60–90 s | R1, again after R2 |
+| What is CampusCircle? | 41 s | R1 |
+| Parent: add a child, find an event, register | 40 s | R1, again after R2 |
+| School admin: create an event, add files, see who registered | 46 s | R1, again after R2 |
 | Joining your school and getting approved | 45 s | R2 |
 | Taking part in another school's event | 60 s | R4 |
 

@@ -1,7 +1,7 @@
-"""Draw the CampusCircle Android icon and splash screen.
+"""Draw the CampusCircle icons and splash screens for Android, iPhone and the web.
 
-Run from the repo root:  .venv/bin/python frontend/scripts/make-android-icons.py
-Overwrites the PNGs in frontend/android/app/src/main/res (committed). Needs Pillow.
+Run from the repo root:  .venv/bin/python frontend/scripts/make-icons.py
+Overwrites the images in frontend/android, frontend/ios and frontend/public (committed). Needs Pillow.
 
 Design: a white open book (the logo in the site header) inside a circle, on the
 header's indigo-to-purple gradient, with one amber dot on the circle.
@@ -10,7 +10,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-RES = Path(__file__).resolve().parents[1] / "android" / "app" / "src" / "main" / "res"
+FRONTEND = Path(__file__).resolve().parents[1]
+RES = FRONTEND / "android" / "app" / "src" / "main" / "res"
 TOP, BOTTOM = (79, 70, 229), (147, 51, 234)  # Tailwind indigo-600, purple-600
 WHITE, AMBER = (255, 255, 255, 255), (251, 191, 36, 255)
 CLEAR = (0, 0, 0, 0)
@@ -90,4 +91,16 @@ for path in sorted(RES.glob("drawable*/splash.png")):
         w, h = old.size
     centred(gradient(w, h), mark(round(min(w, h) * 0.36))).convert("RGB").save(path)
 
-print("Icons and splash screens written to", RES)
+# iPhone shapes the icon itself and needs it full-bleed, without transparency
+assets = FRONTEND / "ios" / "App" / "App" / "Assets.xcassets"
+centred(gradient(1024, 1024), mark(660)).convert("RGB").save(assets / "AppIcon.appiconset" / "AppIcon-512@2x.png")
+splash = centred(gradient(2732, 2732), mark(560)).convert("RGB")
+for path in sorted((assets / "Splash.imageset").glob("splash-*.png")):
+    splash.save(path)
+
+public = FRONTEND / "public"
+for size in (192, 512):
+    masked(size, 0.22).save(public / f"logo{size}.png")
+masked(256, 0.22).save(public / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
+
+print("Icons and splash screens written to", FRONTEND)

@@ -8,13 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Tour:** public page (`/tour`) with three short captioned videos: what CampusCircle is, for parents, for schools. Linked from the menu, home and Help. Filmed from the real screens with made-up people by `infra/demo/` (see its scripts), so they can be filmed again when screens change.
+- **`db demo-dates`:** moves the demo events so they are upcoming again. `db setup` does it too.
+- **Icons:** the web app, browser tab and iPhone app now use CampusCircle's own icon.
 - **Session expiry:** Redirect to login when token is cleared (AuthRedirect); 401 from events/dashboard API dispatches logout; SessionNotifier “Log in again”; login page shows “Your session expired” when applicable.
 - **Tenant by login:** Backend resolves tenant by email on login (e.g. `bhis_*` → demo-bhis); check and auto-link use that schema; `GET /tenants/current` prefers tenant by email when user has multiple; frontend always sets tenant from API for non–super-admins.
 - **Default tenant:** When not logged in, `getTenantSlug()` always returns demo-circle; super admin always defaults to Demo-Circle on login/bootstrap; logout clears stored tenant; `REACT_APP_TENANT_SLUG` for tenant-specific deployments.
 - **Tenant switch refresh:** Events cache cleared on setCurrentTenant; Home, Events, Manage Users/Schools/Events refetch when `currentTenant` changes so data updates without leaving the page.
 - **Manage menu:** Click-to-open dropdown (no hover-only); overlay and link click close menu for easier “Manage Users” access.
 
-- **Android icon and splash:** CampusCircle's own (open book in a circle, indigo to purple) instead of Capacitor's defaults, including a themed icon for Android 13+. Redraw with `frontend/scripts/make-android-icons.py`.
+- **Android icon and splash:** CampusCircle's own (open book in a circle, indigo to purple) instead of Capacitor's defaults, including a themed icon for Android 13+. Redraw with `frontend/scripts/make-icons.py`.
 
 ### Security
 - **Events:** events, schools and event files need a login, and only people of that school (or a super admin) can see them. Before, anyone could read either school's events. The home page asks visitors to log in.
@@ -23,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Login tokens:** the backend accepts a token only when Supabase confirms it. Before, a token Supabase rejected (or couldn't check) was read without verification, so anyone could pose as any user. Now a bad token gets 401 and an unreachable Supabase gets 503, both readable by the browser (CORS headers included).
 
 ### Fixed
+- **Creating an event with a "cancel by" time** showed an error although the event was saved.
+- **Event form:** the text box lost focus after every letter, and saving an edited event shifted its times by the time zone difference.
+- **Event page:** the number of registrations updates right after registering, and reads "8 of 100 places taken".
+- **Phone:** the calendar fits the screen. New pages open at the top.
 - **Speed:** the backend reuses database connections instead of opening one per query. Opening an event page directly could take so long that the app logged you out.
 - **Event files:** upload, list and download now use the person's role in the school. Before, admins could not upload, and files for participants could not be opened by anyone. "Public" is now labelled "Everyone at school".
 - Footer "Events" link opened an invalid event page.

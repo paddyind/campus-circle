@@ -11,9 +11,11 @@ import EventDetailPage from './features/events/components/EventDetailPage';
 import ProfilePage from './features/profile/components/ProfilePage';
 import SessionNotifier from './features/auth/components/SessionNotifier';
 import AuthRedirect from './components/AuthRedirect';
+import ScrollToTop from './components/ScrollToTop';
 import HelpPage from './features/auth/components/HelpPage';
 import ContactPage from './features/contact/components/ContactPage';
 import AboutPage from './components/AboutPage';
+import TourPage from './components/TourPage';
 import { fetchEvents } from './features/events/eventsSlice';
 import { bootstrapAuth } from './features/auth/authSlice';
 import { setProfile } from './features/dashboard/dashboardSlice';
@@ -83,6 +85,9 @@ function HomePage() {
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link to="/login" className="bg-indigo-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-indigo-700 transition-colors">
               Log in
+            </Link>
+            <Link to="/tour" className="bg-white border-2 border-indigo-600 text-indigo-600 px-6 py-3 rounded-lg font-semibold hover:bg-indigo-50 transition-colors">
+              See how it works
             </Link>
             <Link to="/register/parent" className="bg-white border-2 border-indigo-600 text-indigo-600 px-6 py-3 rounded-lg font-semibold hover:bg-indigo-50 transition-colors">
               Register as Parent
@@ -222,6 +227,7 @@ function App() {
   return (
     <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <AuthRedirect />
+      <ScrollToTop />
       <div className="App min-h-screen bg-gray-50 flex flex-col">
         <Navbar />
         <SessionNotifier />
@@ -274,6 +280,7 @@ function App() {
           />
           <Route path="/events" element={<ProtectedRoute><CurrentEventsPage /></ProtectedRoute>} />
           <Route path="/events/:id" element={<ProtectedRoute><EventDetailPage /></ProtectedRoute>} />
+          <Route path="/tour" element={<TourPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/help" element={<HelpPage />} />
           <Route 

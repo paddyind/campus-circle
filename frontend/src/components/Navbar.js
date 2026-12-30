@@ -45,6 +45,8 @@ const Navbar = () => {
   // Public: Events list (not shown for admin/superadmin)
   const eventsItem = { name: 'Events', href: '/events', icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' };
 
+  const tourItem = { name: 'Tour', href: '/tour', icon: 'M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z M21 12a9 9 0 11-18 0 9 9 0 0118 0z' };
+
   const secondaryNavigation = [
     { name: 'About Us', href: '/about', icon: 'M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
     { name: 'Help', href: '/help', icon: 'M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
@@ -62,7 +64,7 @@ const Navbar = () => {
   // Build nav items: Dashboard first, then role-specific items, then secondary
   const getNavItems = () => {
     if (!isAuthenticated) {
-      return [eventsItem, ...secondaryNavigation];
+      return [tourItem, eventsItem, ...secondaryNavigation];
     }
     if (isAdmin) {
       return [dashboardItem, { name: 'Manage', subMenu: manageSubMenu }, ...secondaryNavigation];

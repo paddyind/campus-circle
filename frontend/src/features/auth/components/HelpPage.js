@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { getTenantSlug } from '../../../api/client';
 
 // Feature flag to show/hide test credentials (set to false for production)
@@ -28,6 +29,11 @@ const HelpPage = () => {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="text-3xl font-bold text-gray-900 mb-6">Help & Support</h1>
+
+      <Link to="/tour" className="block bg-indigo-600 text-white rounded-lg p-6 mb-6 hover:bg-indigo-700 transition-colors">
+        <span className="block text-xl font-semibold">Watch the tour</span>
+        <span className="block text-indigo-100">Short videos for parents and for schools.</span>
+      </Link>
 
       <div className="bg-white shadow-lg rounded-lg p-8 mb-6">
         {SHOW_TEST_CREDENTIALS && (

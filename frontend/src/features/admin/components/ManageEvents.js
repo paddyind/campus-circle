@@ -180,18 +180,20 @@ const ManageEvents = () => {
     setShowCreateModal(true);
   };
 
-  const defaultCutoffFromStart = (startIso) => {
-    if (!startIso) return '';
-    const start = new Date(startIso);
-    const cutoff = new Date(start.getTime() - 48 * 60 * 60 * 1000);
-    return cutoff.toISOString().slice(0, 16);
+  // datetime-local inputs hold local time, so never fill them from toISOString() (UTC)
+  const toLocalInput = (value) => {
+    if (!value) return '';
+    const d = new Date(value);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60 * 1000).toISOString().slice(0, 16);
   };
 
+  const defaultCutoffFromStart = (start) =>
+    start ? toLocalInput(new Date(start).getTime() - 48 * 60 * 60 * 1000) : '';
+
   const openEditModal = (event) => {
-    const start = event.start_time ? new Date(event.start_time).toISOString().slice(0, 16) : '';
-    const end = event.end_time ? new Date(event.end_time).toISOString().slice(0, 16) : '';
-    const cutoffRaw = event.registration_cancellation_cutoff ? new Date(event.registration_cancellation_cutoff).toISOString().slice(0, 16) : '';
-    const cutoff = cutoffRaw || defaultCutoffFromStart(event.start_time);
+    const start = toLocalInput(event.start_time);
+    const end = toLocalInput(event.end_time);
+    const cutoff = toLocalInput(event.registration_cancellation_cutoff) || defaultCutoffFromStart(event.start_time);
     setEventForm({
       title: event.title || '',
       description: event.description || '',
@@ -242,11 +244,7 @@ const ManageEvents = () => {
     setEventForm((prev) => {
       const next = { ...prev, [field]: value };
       if (field === 'start_time' && value && !prev.registration_cancellation_cutoff) {
-        next.registration_cancellation_cutoff = (() => {
-          const start = new Date(value);
-          const cutoff = new Date(start.getTime() - 48 * 60 * 60 * 1000);
-          return cutoff.toISOString().slice(0, 16);
-        })();
+        next.registration_cancellation_cutoff = defaultCutoffFromStart(value);
       }
       return next;
     });
@@ -334,7 +332,8 @@ const ManageEvents = () => {
     }
   };
 
-  const EventFormFields = ({ onSubmit, submitLabel }) => (
+  // A plain function, not a component: a component defined here is rebuilt on every keystroke and loses focus
+  const renderEventForm = ({ onSubmit, submitLabel }) => (
     <form onSubmit={onSubmit} className="space-y-4">
       {formError && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded text-sm">{formError}</div>
@@ -504,28 +503,28 @@ const ManageEvents = () => {
                 <Link
                   to={`/events/${event.id}`}
                   state={{ from: 'manage-events' }}
-                  className="flex-1 min-w-0 bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700 text-center"
+                  className="flex-auto whitespace-nowrap bg-indigo-600 text-white px-3 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700 text-center"
                 >
                   View Details
                 </Link>
                 <button
                   type="button"
                   onClick={() => openRegistrationsModal(event.id, event.title)}
-                  className="flex-1 min-w-0 bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-sky-700"
+                  className="flex-auto whitespace-nowrap bg-sky-600 text-white px-3 py-2 rounded-lg text-sm font-semibold hover:bg-sky-700"
                 >
                   Registrations
                 </button>
                 <button
                   type="button"
                   onClick={() => openEditModal(event)}
-                  className="flex-1 min-w-0 bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-gray-300"
+                  className="flex-auto whitespace-nowrap bg-gray-200 text-gray-700 px-3 py-2 rounded-lg text-sm font-semibold hover:bg-gray-300"
                 >
                   Edit
                 </button>
                 <button
                   type="button"
                   onClick={() => window.confirm('Delete this event? Registrations will be removed.') && handleDeleteEvent(event.id)}
-                  className="px-4 py-2 rounded-lg text-sm font-semibold bg-red-100 text-red-700 hover:bg-red-200"
+                  className="px-3 py-2 rounded-lg text-sm font-semibold bg-red-100 text-red-700 hover:bg-red-200"
                 >
                   Delete
                 </button>
@@ -626,7 +625,7 @@ const ManageEvents = () => {
             <div className="relative z-[102] inline-block bg-white rounded-lg shadow-xl text-left overflow-hidden sm:my-8 sm:max-w-lg sm:w-full">
               <div className="px-4 pt-5 pb-4 sm:p-6">
                 <h3 className="text-lg font-medium text-gray-900 mb-4">Create Event</h3>
-                <EventFormFields onSubmit={handleCreateEvent} submitLabel="Create Event" />
+                {renderEventForm({ onSubmit: handleCreateEvent, submitLabel: 'Create Event' })}
               </div>
             </div>
           </div>
@@ -641,7 +640,7 @@ const ManageEvents = () => {
             <div className="relative z-[102] inline-block bg-white rounded-lg shadow-xl text-left overflow-hidden sm:my-8 sm:max-w-lg sm:w-full">
               <div className="px-4 pt-5 pb-4 sm:p-6">
                 <h3 className="text-lg font-medium text-gray-900 mb-4">Edit Event</h3>
-                <EventFormFields onSubmit={handleUpdateEvent} submitLabel="Save Changes" />
+                {renderEventForm({ onSubmit: handleUpdateEvent, submitLabel: 'Save Changes' })}
               </div>
             </div>
           </div>

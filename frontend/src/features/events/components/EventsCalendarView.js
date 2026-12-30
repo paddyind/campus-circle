@@ -169,22 +169,14 @@ const EventsCalendarView = ({ events, selectedEventId, onSelectEvent, panelPosit
       </div>
     );
 
-  const isCalendarLeft = panelPosition === 'left';
+  // Phones always show the calendar first, then the details
+  const sideBySide = panelPosition !== 'bottom';
+  const detailsLeft = panelPosition === 'right';
 
   return (
-    <div className={`grid gap-6 ${panelPosition === 'bottom' ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
-      {panelPosition === 'bottom' ? (
-        <>
-          <CalendarGrid />
-          <DetailPanel />
-        </>
-      ) : (
-        <>
-          {isCalendarLeft && <CalendarGrid />}
-          <DetailPanel />
-          {!isCalendarLeft && <CalendarGrid />}
-        </>
-      )}
+    <div className={`grid grid-cols-1 gap-6 ${sideBySide ? 'lg:grid-cols-2' : ''}`}>
+      <div className={`min-w-0 ${detailsLeft ? 'lg:order-2' : ''}`}><CalendarGrid /></div>
+      <div className="min-w-0"><DetailPanel /></div>
     </div>
   );
 };

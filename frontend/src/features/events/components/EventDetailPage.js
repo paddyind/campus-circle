@@ -121,13 +121,18 @@ const EventDetailPage = () => {
       .catch(() => setMyRegistrations([]));
   }, [token, id, registeredEvents]);
 
+  const register = (studentId = null) =>
+    dispatch(registerForEvent({ eventId: id, studentId })).then((result) => {
+      if (registerForEvent.fulfilled.match(result)) dispatch(fetchEventById(id)); // new seat count
+    });
+
   const handleRegister = () => {
     if (isParent) {
       // For parents, show child selection modal
       setShowChildModal(true);
     } else {
       // For students, register directly
-      dispatch(registerForEvent({ eventId: id }));
+      register();
     }
   };
 
@@ -137,7 +142,7 @@ const EventDetailPage = () => {
       return;
     }
     setShowChildModal(false);
-    dispatch(registerForEvent({ eventId: id, studentId }));
+    register(studentId);
   };
 
   const handleCancelClick = () => {
@@ -233,9 +238,9 @@ const EventDetailPage = () => {
                     <strong>Registered:</strong> {currentEvent.current_registrations || 0}
                     {currentEvent.max_registrations && (
                       <>
-                        {' / '}
+                        {' of '}
                         <strong>{currentEvent.max_registrations}</strong>
-                        {' spots available'}
+                        {' places taken'}
                         {currentEvent.current_registrations >= currentEvent.max_registrations && (
                           <span className="ml-2 text-red-600 font-semibold">(Event Full)</span>
                         )}

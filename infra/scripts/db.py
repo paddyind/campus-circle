@@ -6,6 +6,7 @@ Use this to apply schema/seed to Supabase or local Postgres without opening SQL 
 Usage:
   ./infra/scripts/run.sh db migrate   # Run 001–004 (idempotent). run.sh uses .venv + backend/requirements.txt.
   ./infra/scripts/run.sh db setup     # Migrate + create demo users (Demo-Circle, Demo-BHIS) + super admin (one-time/fresh install).
+  ./infra/scripts/run.sh db demo-dates  # Move the demo events so they are upcoming again (demo events only).
   ./infra/scripts/run.sh db reset     # Drop app schemas, then run 001–004 (fresh DB).
   ./infra/scripts/run.sh db backup    # Dump all tenants + sign-in accounts to database/backup/ (needs Docker)
   ./infra/scripts/run.sh db restore <path>   # Put a .dump backup back (asks first), or run a .sql file
@@ -219,9 +220,30 @@ def restore(path_arg, yes=False):
         sys.exit(1)
     print("Restore done.")
 
+def demo_dates():
+    """Move the demo events so the first one is a week from today, keeping their times and spacing."""
+    psycopg2 = _require_psycopg2()
+    p = get_conn_params()
+    conn = psycopg2.connect(**p)
+    try:
+        with conn, conn.cursor() as cur:
+            # Only the events from 002_seed.sql and 003_tenants_multitenancy.sql, by id
+            for schema, ids in (("campus_circle", "660e8400-e29b-41d4-a716-44665544000%"),
+                                ("campus_bhis", "c33e8400-e29b-41d4-a716-44665544000%")):
+                cur.execute(f"""
+                    WITH s AS (SELECT (current_date + 7 - min(start_time)::date) * interval '1 day' AS shift
+                               FROM {schema}.events WHERE id::text LIKE %(ids)s)
+                    UPDATE {schema}.events SET start_time = start_time + shift, end_time = end_time + shift,
+                      registration_cancellation_cutoff = registration_cancellation_cutoff + shift
+                    FROM s WHERE id::text LIKE %(ids)s""", {"ids": ids})
+                print(f"{schema}: moved {cur.rowcount} demo events")
+    finally:
+        conn.close()
+
 def setup():
     """Run migrate, then create demo users (Demo-Circle + Demo-BHIS) and super admin."""
     migrate()
+    demo_dates()
     py = sys.executable
     scripts_dir = PROJECT_ROOT / "infra" / "scripts"
     r1 = subprocess.run([py, str(scripts_dir / "setup_test_users.py")], cwd=PROJECT_ROOT)
@@ -240,6 +262,8 @@ def main():
         migrate()
     elif cmd == "setup":
         setup()
+    elif cmd == "demo-dates":
+        demo_dates()
     elif cmd == "reset":
         reset()
     elif cmd == "backup":
@@ -248,7 +272,7 @@ def main():
         args = [a for a in sys.argv[2:] if a != "--yes"]
         restore(args[0] if args else None, yes="--yes" in sys.argv[2:])
     else:
-        print("Commands: migrate | setup | reset | backup | restore <path>")
+        print("Commands: migrate | setup | demo-dates | reset | backup | restore <path>")
         sys.exit(1)
 
 if __name__ == "__main__":

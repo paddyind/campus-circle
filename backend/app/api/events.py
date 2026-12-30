@@ -1,4 +1,5 @@
 import uuid as uuid_mod
+from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Depends, Request, UploadFile, File, Form
 from fastapi.responses import FileResponse
 from app.schemas import EventCreate, EventUpdate, Event, SchoolCreate, SchoolUpdate, School
@@ -15,12 +16,11 @@ router = APIRouter(dependencies=[Depends(require_school_member)])
 MAX_ATTACHMENT_SIZE = 50 * 1024 * 1024
 
 def _event_to_response(row):
-    """Build event dict with ISO start_time/end_time for API response."""
+    """Build event dict with ISO (UTC) times for API response."""
     d = dict(row)
-    if d.get("start_time") and not isinstance(d["start_time"], str):
-        d["start_time"] = d["start_time"].strftime("%Y-%m-%dT%H:%M:%SZ") if hasattr(d["start_time"], "strftime") else str(d["start_time"])
-    if d.get("end_time") and not isinstance(d["end_time"], str):
-        d["end_time"] = d["end_time"].strftime("%Y-%m-%dT%H:%M:%SZ") if hasattr(d["end_time"], "strftime") else str(d["end_time"])
+    for field in ("start_time", "end_time", "registration_cancellation_cutoff"):
+        if isinstance(d.get(field), datetime):
+            d[field] = d[field].astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     if "current_registrations" in d:
         d["current_registrations"] = int(d["current_registrations"])
     return d
