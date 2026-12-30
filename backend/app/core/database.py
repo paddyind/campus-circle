@@ -101,6 +101,18 @@ def execute_query(query, params=None):
             return []
 
 
+@contextmanager
+def transaction():
+    """Several statements that succeed or fail together. Yields run(query, params) -> list of rows."""
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            def run(query, params=None):
+                cur.execute(_apply_tenant_schema(query), params)
+                return cur.fetchall() if cur.description else []
+            yield run
+        conn.commit()
+
+
 def execute_query_one(query, params=None):
     """Execute a query and return single result as dict."""
     results = execute_query(query, params)

@@ -63,29 +63,6 @@ def get_allowed_tenant_slugs(user_id: Optional[str]) -> List[str]:
     return allowed if allowed else [tenants[0]["slug"]]
 
 
-def resolve_tenant_by_email(email: str) -> Optional[dict]:
-    """
-    Resolve which tenant a user belongs to by email (for login/auto-link).
-    Convention: bhis_* or *@* with local part containing 'bhis' -> demo-bhis; else demo-circle.
-    """
-    if not email:
-        return None
-    tenants = get_all_tenants()
-    if not tenants:
-        return None
-    local = (email.split("@")[0] or "").strip().lower()
-    # BHIS demo users: bhis_parent, bhis_student, bhis_admin, or any local part containing 'bhis'
-    if local.startswith("bhis_") or "bhis" in local:
-        for t in tenants:
-            if t.get("slug") == "demo-bhis":
-                return t
-    # Default to Demo-Circle (internal tenant)
-    for t in tenants:
-        if t.get("slug") == "demo-circle" or t.get("is_internal"):
-            return t
-    return tenants[0] if tenants else None
-
-
 def get_tenant_feature(tenant: Optional[dict], feature_name: str) -> bool:
     """Check if a feature is enabled for the tenant. Default True for internal/base tenant."""
     if not tenant:
@@ -109,13 +86,11 @@ def resolve_tenant(x_tenant_slug: Optional[str], user_id: Optional[str]) -> Opti
     if not tenants:
         return None
     allowed = get_allowed_tenant_slugs(user_id)
-    # If header provided, use it if allowed
+    # Use the header if allowed; otherwise the person's own school below (e.g. right after login)
     if x_tenant_slug:
         slug = x_tenant_slug.strip().lower()
-        if slug not in allowed:
-            return None  # Will use default below
         for t in tenants:
-            if t["slug"] == slug:
+            if t["slug"] == slug and slug in allowed:
                 return t
     # Default: for super admin prefer Demo-Circle (internal/default tenant)
     if user_id and is_super_admin(user_id):

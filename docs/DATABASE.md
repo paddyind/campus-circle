@@ -93,6 +93,7 @@ Schema and seed data live in the **`database/`** directory. The structure is in 
 
 1. **`001_schema.sql`** – Full schema (auth, users, schools, events, contact_submissions, etc.). The `students` table includes children-under-14 design: independent `id`, optional `email`, nullable `auth_user_id`.
 2. **`002_seed.sql`** – Sample data (user_roles, schools, classes, Demo_ events). Users are created via `setup-test-users.sh`.
+3. **`003`**, **`004`**, **`005`** – Tenants, event files, and approval to join (see TENANTS_AND_DEPLOYMENT.md).
 
 ### Running Migrations (using .env)
 
@@ -121,7 +122,7 @@ Requires: `psycopg2-binary` and a `.env` with `SUPABASE_DB_HOST`, `SUPABASE_DB_P
 
 ## Authentication
 
-The application uses Supabase Auth for authentication. **Real users** who register go into Supabase's `auth.users`; the backend syncs them into `campus_circle_auth.users` and then into `campus_circle.users` and the appropriate profile table. There is no migrate-step sync; see **[AUTH_AND_REGISTRATION.md](AUTH_AND_REGISTRATION.md)** for the full flow and how to restrict sign-ups by email domain (e.g. to keep users tenant- or application-specific).
+The application uses Supabase Auth for authentication. **Real users** who register go into Supabase's `auth.users`; the backend adds them to the school's `campus_circle_auth.users`, `campus_circle.users` (waiting for approval) and profile table. There is no migrate-step sync; see **[AUTH_AND_REGISTRATION.md](AUTH_AND_REGISTRATION.md)** for the full flow and how to restrict sign-ups by email domain (e.g. to keep users tenant- or application-specific).
 
 ### Children Under 14 (Long-term Solution)
 
@@ -139,11 +140,11 @@ The application uses Supabase Auth for authentication. **Real users** who regist
 - `campus_circle.students.auth_user_id` is NULL for children under 14; set when the child creates an account at 14+
 
 **API**:
-- **POST /api/users/me/children**: Creates student record directly (no auth account). Body: `full_name`, `dob`, optional `email` (defaults to parent's email).
+- **POST /api/users/me/children**: Creates student record directly (no auth account). Body: `full_name`, `dob`, optional `email` (defaults to parent's email), `school_id`, `class_id`. The school approves each child: see [AUTH_AND_REGISTRATION.md](AUTH_AND_REGISTRATION.md).
 - **PUT /api/users/me/children/{child_id}**: Parents can update child info, including email.
 - **GET /api/users/me/children**: Returns children with `email` and `auth_user_id`.
 
-**Workflow**: Parent adds child (name, optional email, DOB under 14) → student row created with `auth_user_id = NULL`. Parent can update child email later. When the child turns 14+, they can register with that email and the system can link via `auth_user_id`.
+**Workflow**: Parent adds child (name, optional email, DOB under 14) → student row created with `auth_user_id = NULL`. Parent can update child email later. From 14 the student signs up themselves. That makes a new student row; joining the two is not built yet.
 
 **Schema**: The `students` table in `001_schema.sql` defines this. Related: `backend/app/api/users.py`, `backend/app/schemas.py` (ChildCreate, ChildUpdate), frontend `AddChildModal.js`, `ChildSelectionModal.js`.
 
@@ -153,9 +154,7 @@ Test users should be created through the application's registration API or Supab
 
 To create test users:
 
-1. Use the registration API endpoints:
-   - `POST /users/register/parent`
-   - `POST /users/register/student`
+1. Sign up in the app with a join code, then approve under Manage → Approvals.
 
 2. Or create them manually in Supabase Dashboard:
    - Go to Authentication → Users

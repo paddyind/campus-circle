@@ -1,5 +1,5 @@
-from pydantic import BaseModel, EmailStr, Field, validator
-from typing import Optional
+from pydantic import BaseModel, EmailStr, Field
+from typing import Literal, Optional
 from datetime import date
 
 class UserBase(BaseModel):
@@ -7,23 +7,38 @@ class UserBase(BaseModel):
     full_name: str
 
 class ParentCreate(UserBase):
-    password: str
+    join_code: str
+    full_name: str = Field(min_length=2, max_length=100)
+    password: str = Field(min_length=8)
     phone: Optional[str] = None
 
 class StudentCreate(UserBase):
-    password: Optional[str] = None # Optional for students < 14
+    """Students from 14 sign up themselves; younger children are added by a parent."""
+    join_code: str
+    full_name: str = Field(min_length=2, max_length=100)
+    password: str = Field(min_length=8)
     dob: date
-    school_id: Optional[str] = None # Using str for UUID from client
+    school_id: str
     class_id: Optional[str] = None
-    parent_id: Optional[str] = None # For students < 14
+    parent_email: Optional[EmailStr] = None  # needed under 18
 
-    @validator('dob', pre=True, always=True)
-    def check_age(cls, v, values):
-        today = date.today()
-        age = today.year - v.year - ((today.month, today.day) < (v.month, v.day))
-        if age < 14 and not values.get('parent_id'):
-            raise ValueError("Students under 14 must be registered by a parent.")
-        return v
+class ApplicationUpdate(BaseModel):
+    """Changes to one's own application while waiting."""
+    reply: Optional[str] = Field(None, max_length=1000)
+    full_name: Optional[str] = Field(None, min_length=2, max_length=100)
+    dob: Optional[date] = None
+    school_id: Optional[str] = None
+    class_id: Optional[str] = None
+    parent_email: Optional[EmailStr] = None
+
+class ConsentAnswer(BaseModel):
+    agree: bool
+
+class ApprovalDecision(BaseModel):
+    decision: Literal["approved", "declined", "more_info"]
+    checks: list[str] = []
+    note: Optional[str] = Field(None, max_length=1000)  # for admins only
+    message: Optional[str] = Field(None, max_length=1000)  # shown to the person
 
 class UserLogin(BaseModel):
     email: EmailStr
@@ -90,6 +105,7 @@ class UserProfile(UserBase):
     school_id: Optional[str] = None
     class_id: Optional[str] = None
     is_super_admin: Optional[bool] = False
+    approval_status: Optional[str] = None
 
     class Config:
         from_attributes = True

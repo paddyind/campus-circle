@@ -1,9 +1,10 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
-import { getApiUrl, getApiHeaders, getTenantSlug } from '../../../api/client';
+import { apiCall, getTenantSlug } from '../../../api/client';
 import EditProfileModal from './EditProfileModal';
-import AddChildModal from './AddChildModal';
+import ConsentRequests from '../../joining/ConsentRequests';
+import MyChildren from '../../joining/MyChildren';
+import { formatDay } from '../../joining/dates';
 
 const tenantDisplayName = (slug) => {
   if (slug === 'demo-circle') return 'Demo-Circle';
@@ -14,46 +15,12 @@ const tenantDisplayName = (slug) => {
 const ProfilePage = () => {
   const { profile, loading, error } = useSelector((state) => state.dashboard);
   const { user, token } = useSelector((state) => state.auth);
-  const [children, setChildren] = useState([]);
   const [parent, setParent] = useState(null);
-  const [loadingRelations, setLoadingRelations] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [isAddChildModalOpen, setIsAddChildModalOpen] = useState(false);
-
-  const fetchRelationships = useCallback(async () => {
-    if (!token || !user) return;
-    
-    setLoadingRelations(true);
-    try {
-      if (user?.role === 'parent') {
-        const response = await fetch(getApiUrl('/users/me/children'), {
-          headers: getApiHeaders(token),
-        });
-        if (response.ok) {
-          const data = await response.json();
-          setChildren(data || []);
-        }
-      } else if (user?.role === 'student') {
-        const response = await fetch(getApiUrl('/users/me/parent'), {
-          headers: getApiHeaders(token),
-        });
-        if (response.ok) {
-          const data = await response.json();
-          setParent(data);
-        }
-      }
-    } catch (error) {
-      console.error('Error fetching relationships:', error);
-    } finally {
-      setLoadingRelations(false);
-    }
-  }, [token, user]);
 
   useEffect(() => {
-    if (token && user) {
-      fetchRelationships();
-    }
-  }, [token, user, fetchRelationships]);
+    if (token && user?.role === 'student') apiCall('/users/me/parent').then(setParent).catch(() => setParent(null));
+  }, [token, user?.role]);
 
   if (loading) {
     return (
@@ -107,7 +74,7 @@ const ProfilePage = () => {
             {profile?.dob && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Date of Birth</label>
-                <p className="text-gray-900">{new Date(profile.dob).toLocaleDateString()}</p>
+                <p className="text-gray-900">{formatDay(profile.dob)}</p>
               </div>
             )}
             <div>
@@ -132,74 +99,7 @@ const ProfilePage = () => {
       </div>
 
       {/* Parent-Student Relationships */}
-      {user?.role === 'parent' && (
-        <div className="bg-white shadow-lg rounded-lg overflow-hidden mb-6">
-          <div className="p-6 border-b border-gray-200 flex justify-between items-center">
-            <h2 className="text-xl font-semibold text-gray-800">My Children</h2>
-            <button
-              onClick={() => setIsAddChildModalOpen(true)}
-              className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition-colors"
-            >
-              Add Child (Under 14)
-            </button>
-          </div>
-          <div className="p-6">
-            {loadingRelations ? (
-              <div className="text-center py-4">
-                <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-indigo-600"></div>
-                <p className="mt-2 text-gray-600 text-sm">Loading children...</p>
-              </div>
-            ) : children.length > 0 ? (
-              <div className="space-y-4">
-                {children.map((child) => (
-                  <div key={child.id} className="border border-gray-200 rounded-lg p-4 flex justify-between items-center">
-                    <div>
-                      <h3 className="font-semibold text-gray-900">{child.full_name}</h3>
-                      <p className="text-sm text-gray-600">{child.email || 'No email'}</p>
-                      {child.dob && (
-                        <p className="text-sm text-gray-600">
-                          DOB: {new Date(child.dob).toLocaleDateString()}
-                        </p>
-                      )}
-                      {child.status && (
-                        <span className={`inline-block mt-2 px-2 py-1 rounded text-xs font-semibold ${
-                          child.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
-                        }`}>
-                          {child.status}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex space-x-2">
-                      <button className="text-indigo-600 hover:text-indigo-700 text-sm font-semibold">
-                        Edit
-                      </button>
-                      <button className="text-red-600 hover:text-red-700 text-sm font-semibold">
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-8">
-                <p className="text-gray-600 mb-4">No children registered yet.</p>
-                <button
-                  onClick={() => setIsAddChildModalOpen(true)}
-                  className="inline-block bg-indigo-600 text-white px-6 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition-colors"
-                >
-                  Add Your First Child (Under 14)
-                </button>
-                <p className="text-xs text-gray-500 mt-3">
-                  Children 14 and older must create their own student accounts at{' '}
-                  <Link to="/register/student" className="text-indigo-600 hover:underline">
-                    Register as Student
-                  </Link>
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      {user?.role === 'parent' && <><ConsentRequests /><MyChildren /></>}
 
       {user?.role === 'student' && parent && (
         <div className="bg-white shadow-lg rounded-lg overflow-hidden mb-6">
@@ -232,17 +132,6 @@ const ProfilePage = () => {
         onClose={() => setIsEditModalOpen(false)}
         profile={profile}
       />
-      
-      {user?.role === 'parent' && (
-        <AddChildModal
-          isOpen={isAddChildModalOpen}
-          onClose={() => setIsAddChildModalOpen(false)}
-          onSuccess={(newChild) => {
-            // Refresh children list
-            fetchRelationships();
-          }}
-        />
-      )}
     </div>
   );
 };

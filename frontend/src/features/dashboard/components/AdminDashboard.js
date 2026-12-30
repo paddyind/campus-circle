@@ -1,10 +1,16 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { apiCall } from '../../../api/client';
 
 const AdminDashboard = () => {
   const { profile, loading, error } = useSelector((state) => state.dashboard);
-  const { user } = useSelector((state) => state.auth);
+  const { user, currentTenant } = useSelector((state) => state.auth);
+  const [waiting, setWaiting] = useState(0);
+
+  useEffect(() => {
+    apiCall('/approvals/count').then((r) => setWaiting(r.waiting)).catch(() => setWaiting(0));
+  }, [currentTenant?.slug]);
 
   if (loading) {
     return (
@@ -59,6 +65,23 @@ const AdminDashboard = () => {
 
       {/* Admin Actions */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {/* Approvals */}
+        <Link
+          to="/admin/approvals"
+          className="bg-white shadow-lg rounded-lg p-6 hover:shadow-xl transition-all duration-300 border-2 border-transparent hover:border-indigo-500"
+        >
+          <div className="flex items-center mb-4">
+            <div className="bg-yellow-100 rounded-lg p-3">
+              <svg className="h-6 w-6 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <h3 className="text-xl font-bold text-gray-900 ml-4">Approvals</h3>
+            {waiting > 0 && <span className="ml-auto bg-yellow-400 text-yellow-900 text-sm font-bold rounded-full px-3 py-1">{waiting} waiting</span>}
+          </div>
+          <p className="text-gray-600 text-sm">Check who wants to join, and share your school's join code.</p>
+        </Link>
+
         {/* Manage Users */}
         <Link
           to="/admin/users"

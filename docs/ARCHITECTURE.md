@@ -1,229 +1,110 @@
 # Architecture
 
-This document provides a high-level overview of the CampusCircle system architecture, including its service boundaries, data flow, and technology stack.
+How CampusCircle runs today, and where it can go when there is a need. The app stays on the owner's Mac for now, with the database in Supabase (decided 2026-12-30). When to move, and the steps, are in [ROADMAP.md](ROADMAP.md#moving-off-the-mac).
 
-## System Overview
+## Today
 
-CampusCircle is a modern, containerized, multi-service application designed to connect schools and parents through a seamless events platform. It features a React frontend, a FastAPI backend, and a Supabase-backed datastore, all running in a containerized environment orchestrated by Docker Compose.
-
-## System Diagram
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                    User Browser                          │
-└────────────────────┬────────────────────────────────────┘
-                     │ HTTP/HTTPS
-                     │
-┌────────────────────▼────────────────────────────────────┐
-│              Frontend (React + Redux)                   │
-│              Port: 3000 (dev) / 80 (prod)               │
-└────────────────────┬────────────────────────────────────┘
-                     │ API Calls
-                     │
-┌────────────────────▼────────────────────────────────────┐
-│         Nginx Reverse Proxy (Production)                │
-│         Port: 80                                        │
-└────┬───────────────────────────────────────┬───────────┘
-     │                                       │
-     │ /api/*                                │ /*
-     │                                       │
-┌────▼──────────┐                  ┌────────▼──────────┐
-│   Backend     │                  │   Frontend         │
-│   (FastAPI)   │                  │   (Static Files)   │
-│   Port: 8000  │                  │                   │
-└────┬──────────┘                  └───────────────────┘
-     │
-     │ Database Queries
-     │
-┌────▼───────────────────────────────────────────────────┐
-│         PostgreSQL Database                             │
-│         - campus_circle schema                          │
-│         - campus_circle_auth schema                     │
-│         Port: 5432                                      │
-└─────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+  browser["Browser on the Mac"]
+  phone["Android or iPhone app<br/>same Wi-Fi only"]
+  subgraph mac["Mac, Docker Desktop"]
+    web["Web app<br/>React, port 3100"]
+    api["Backend<br/>FastAPI, port 3101"]
+    files[("Event files<br/>Docker volume")]
+    backup["Backup files<br/>made by hand"]
+  end
+  subgraph supabase["Supabase, Singapore, free plan"]
+    auth["Sign-in accounts"]
+    db[("Postgres<br/>one schema per school")]
+  end
+  browser --> web
+  browser --> api
+  phone --> api
+  api --> auth
+  api --> db
+  api --> files
+  db -.-> backup
 ```
 
-## Service Boundaries
+| Part | What it is |
+|---|---|
+| **Web app** | React 18, Redux Toolkit, Tailwind. Development server in container `campus-circle-frontend-dev` |
+| **Phone apps** | The same web app packed with Capacitor. The Mac's Wi-Fi address is built into the app |
+| **Backend** | FastAPI in container `campus-circle-backend`. The only part that talks to the database. Plain SQL through psycopg2 |
+| **Sign-in** | Supabase Auth. The backend asks Supabase about every login token |
+| **Database** | Supabase Postgres. Schemas `campus_circle` and `campus_bhis` (plus `_auth`), and shared tables `public.tenants` and `public.super_admins` |
+| **Event files** | Docker volume `campus_circle_storage`, in folders by school and event |
+| **Secrets** | `.env` on the Mac, never in git |
+| **Checks** | GitHub Actions builds and tests every push. Nothing is deployed from there |
 
-The CampusCircle application is composed of the following services:
+### What happens on each request
 
-### Frontend Service
+1. Supabase confirms the login token.
+2. The backend picks the school from the `X-Tenant` header, only if the person belongs to it. Otherwise it uses the person's own school.
+3. If the school hasn't approved the person, everything except their own application is refused.
+4. The route checks the role, then reads and writes only that school's schema.
 
-- **Technology**: React SPA with Redux for state management
-- **Purpose**: User interface and user experience
-- **Ports**: 
-  - Development: 3000 (with hot reload)
-  - Production: 80 (served via Nginx)
-- **Features**:
-  - Responsive design with Tailwind CSS
-  - Client-side routing with React Router
-  - State management with Redux Toolkit
-  - Real-time updates via API polling
+More: [AUTH_AND_REGISTRATION.md](AUTH_AND_REGISTRATION.md), [TENANTS_AND_DEPLOYMENT.md](TENANTS_AND_DEPLOYMENT.md), [DATABASE.md](DATABASE.md).
 
-### Backend Service
+### Limits of this setup
 
-- **Technology**: FastAPI (Python)
-- **Purpose**: Business logic, data processing, and API endpoints
-- **Port**: 8000
-- **Features**:
-  - RESTful API design
-  - JWT-based authentication
-  - Automatic API documentation (Swagger/OpenAPI)
-  - Async request handling
+| Limit | Effect |
+|---|---|
+| Runs only while the Mac is awake, on the home Wi-Fi | Good for building and demos, not for a real school |
+| Free Supabase pauses after a week without use | Restore it in the Supabase dashboard |
+| One database for everything | Changes are tried on a throwaway copy first (`infra/demo/stack.sh`) |
+| Backups are started by hand and don't include event files | Run `./infra/scripts/run.sh db backup` before each database change |
+| The Mac talks to a database in Singapore | Most screens take 1 to 2 seconds |
+| No HTTPS between phone and Mac | Home Wi-Fi only |
 
-### Database Service
+## Target
 
-- **Technology**: PostgreSQL
-- **Purpose**: Primary data store
-- **Port**: 5432
-- **Schemas**:
-  - `campus_circle`: Application data
-  - `campus_circle_auth`: Isolated authentication
-- **Deployment Options**:
-  - Local: Docker container
-  - Production: Supabase managed database
-- **Data safety:** The app does not modify Supabase Auth tables; it only uses the Supabase Auth HTTP API. All DB writes go to app schemas (`campus_circle`, `campus_bhis`, `public.tenants`). Migrations add indexes on hot paths (events, registrations, users); they are idempotent (`CREATE IF NOT EXISTS`).
+For when real schools use it. The parts stay the same; only the place they run changes.
 
-### Frontend (Production) / Reverse Proxy
-
-- **Container name**: `campus-circle-frontend` (Nginx image)
-- **Technology**: Nginx
-- **Purpose**: Serves the built frontend (static files) and routes `/api/*` to the backend
-- **Port**: 80
-- **Features**:
-  - Serves frontend static files from `frontend/build`
-  - Routes `/api/*` to backend
-  - SSL/TLS termination (when configured)
-
-## Data Flow
-
-1. **User Request**: The user interacts with the React frontend in their browser.
-2. **API Request**: The frontend sends API requests to the backend (directly in dev, via Nginx in prod).
-3. **Request Processing**: The backend processes the requests, validates authentication, and interacts with the database.
-4. **Database Query**: The backend executes queries against PostgreSQL (local or Supabase).
-5. **Response**: The backend returns JSON responses to the frontend.
-6. **UI Update**: The frontend receives the response and updates the UI accordingly.
-
-## Authentication Flow
-
-1. **User Registration/Login**: User submits credentials via frontend.
-2. **Backend Authentication**: Backend calls Supabase Auth API to authenticate.
-3. **JWT Token**: Supabase returns a JWT token.
-4. **Token Storage**: Frontend stores token in localStorage.
-5. **API Requests**: Frontend includes token in Authorization header for protected endpoints.
-6. **Token Validation**: Backend validates JWT token on each request.
-7. **User Context**: Backend extracts user information from token.
-
-## Technology Stack
-
-### Frontend
-
-- **Framework**: React 18
-- **State Management**: Redux Toolkit
-- **Routing**: React Router DOM
-- **Styling**: Tailwind CSS
-- **HTTP Client**: Fetch API
-- **Build Tool**: Create React App
-
-### Backend
-
-- **Framework**: FastAPI (Python 3.10)
-- **Authentication**: Supabase Auth (JWT)
-- **Database Client**: Supabase Python Client
-- **API Documentation**: Swagger/OpenAPI (automatic)
-- **Validation**: Pydantic
-
-### Database
-
-- **Database**: PostgreSQL 15
-- **ORM**: Supabase Client (PostgREST)
-- **Migrations**: SQL scripts
-- **Backup**: pg_dump scripts
-
-### Infrastructure
-
-- **Containerization**: Docker
-- **Orchestration**: Docker Compose
-- **Reverse Proxy**: Nginx (production)
-- **Process Management**: Docker Compose
-
-## Deployment Architecture
-
-### Development Mode
-
-```
-Frontend (React Dev Server) → Backend (FastAPI) → Database (PostgreSQL)
-     Port 3000                    Port 8000            Port 5432
+```mermaid
+flowchart LR
+  people["Browsers and phone apps, anywhere"]
+  subgraph online["Online"]
+    web["Web app<br/>static hosting"]
+    api["Backend<br/>same container, Singapore"]
+    secrets["Secret store"]
+  end
+  subgraph supabase["Supabase, Singapore, paid plan"]
+    auth["Sign-in accounts"]
+    db[("Postgres<br/>one schema per school")]
+    files[("Private event files")]
+  end
+  backup[("Daily backup<br/>kept elsewhere")]
+  dev["Mac, Docker Desktop<br/>building and testing<br/>own database"]
+  people --> web
+  people --> api
+  api --> auth
+  api --> db
+  api --> files
+  api --> secrets
+  db -.-> backup
+  files -.-> backup
+  dev -.->|"release"| online
 ```
 
-### Production Mode
+| Part | Today | Target | What has to change |
+|---|---|---|---|
+| Web app | Development server on the Mac | Static hosting, for example Firebase Hosting | Build with the online address |
+| Backend | Docker on the Mac | The same container on Cloud Run, Render or a rented server | Allowed web addresses are fixed to localhost in `main.py`; read them from settings |
+| Database and sign-in | Supabase free | Supabase paid | Nothing in the code |
+| Event files | Docker volume | Private Supabase Storage | `backend/app/core/storage.py`, and the download route in `api/events.py` |
+| Secrets | `.env` | Secret store of the host | Nothing in the code: both arrive as environment variables |
+| Development | Same database as the app | Own database | Second Supabase project, or the local Postgres in `docker-compose.yml` |
+| Backup | By hand | Daily, with event files, kept outside Supabase | A scheduled job |
+| Phone apps | Home Wi-Fi address | Online address with HTTPS | New build |
 
-```
-campus-circle-frontend (Nginx) → Static files + proxy /api → Backend → Database
-Port 80                              Port 8000                Port 5432
-```
+## Keeping the move easy
 
-## Multi-Tenancy (Product Model)
+New work follows these rules, so moving stays a matter of settings:
 
-CampusCircle is structured for **tenant-based productization**:
-
-- **Default tenant: Demo-Circle** — The current deployment is the internal/default tenant "Demo-Circle". Its data lives in schemas `campus_circle` and `campus_circle_auth`. Demo-Circle has demo data and (in a future phase) admin privileges to create new client tenants.
-- **Tenant registry** — Table `public.tenants` lists all tenants (name, slug, schema_app, schema_auth, is_internal). See migration `003_tenants_multitenancy.sql`.
-- **Future clients** — New tenants get their own schemas (e.g. `tenant_<slug>`) with the same structure as the baseline; data is fully separated by schema. See [TENANTS_AND_DEPLOYMENT.md](TENANTS_AND_DEPLOYMENT.md).
-
-For the current (first) phase, the app always uses Demo-Circle’s schemas; tenant resolution and create-tenant flows are planned for later phases.
-
-## Database Architecture
-
-### Schema Isolation
-
-The application uses isolated schemas per tenant. For **Demo-Circle** (default):
-
-- **`campus_circle`**: All application tables
-- **`campus_circle_auth`**: Isolated authentication (for local dev)
-
-### Key Relationships
-
-- `campus_circle.users` → `campus_circle_auth.users` (or Supabase `auth.users`)
-- `campus_circle.parents` → `campus_circle.users`
-- `campus_circle.students` → `campus_circle.users`
-- `campus_circle.events` → `campus_circle.schools`
-- `campus_circle.event_registrations` → `campus_circle.events` + `campus_circle.students`
-
-## Security Architecture
-
-1. **Authentication**: JWT tokens via Supabase Auth
-2. **Authorization**: Role-based access control (RBAC)
-3. **Data Isolation**: Schema-level isolation
-4. **API Security**: Token validation on protected endpoints
-5. **Database Security**: Row-level security (RLS) when using Supabase
-
-## Event Storage and Features
-
-- **Event resources**: Local filesystem storage (configurable via `STORAGE_BASE_PATH`) for all file types (documents, media, agreements) per event. Organized as `{tenant_slug}/events/{event_id}/{category}/`. Folder/category organization protects or allows access (visibility: public = everyone at the school, participants-only, private = organizers).
-- **Calendar import**: Upload iCal/ICS files to bulk-add or update events. Controlled by tenant setting `features.calendar_import`.
-- **Calendar view**: Month-by-month view with list toggle and split panel (details left/right). Controlled by tenant setting `features.calendar_view`.
-- **Tenant feature flags**: `features.event_storage`, `features.calendar_import`, `features.calendar_view` in `public.tenants.settings`. Base/Parent (Demo) tenant has all enabled by default.
-
-## Scalability Considerations
-
-- **Horizontal Scaling**: Backend can be scaled by running multiple instances
-- **Database Scaling**: Can migrate to Supabase for managed scaling
-- **Caching**: Can add Redis for session/cache management
-- **CDN**: Frontend static files can be served via CDN
-- **Storage**: Event resources use local filesystem; future SaaS tiers can switch to S3/MinIO via config
-
-## Monitoring and Logging
-
-- **Application Logs**: Docker container logs
-- **Database Logs**: PostgreSQL logs
-- **API Monitoring**: FastAPI automatic metrics
-- **Error Tracking**: Application-level error handling
-
-## Backup and Recovery
-
-- **Database Backups**: Via `./infra/scripts/run.sh db backup` (writes to `database/backup/`)
-- **Schema Isolation**: Allows independent backup/restore
-- **Point-in-Time Recovery**: Available via Supabase (production)
-
-For detailed database schema information, see [DATABASE.md](DATABASE.md). For the tenant model, baseline, and deployment (Firebase and free hosting), see [TENANTS_AND_DEPLOYMENT.md](TENANTS_AND_DEPLOYMENT.md).
+- Addresses, keys and paths come from environment variables.
+- The backend keeps nothing in memory or on disk that matters after a restart. Event files are the one exception and are saved only through `core/storage.py`.
+- Phone and web app talk only to the backend, never directly to Supabase.
+- Database changes are numbered files in `database/`, safe to run again, and cover every school.
+- No service of a single cloud provider in the app code, except Supabase for sign-in.

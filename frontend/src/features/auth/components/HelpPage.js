@@ -78,6 +78,14 @@ const HelpPage = () => {
           <h2 className="text-2xl font-semibold text-gray-800 mb-4">Frequently Asked Questions</h2>
           <div className="space-y-6">
             <div className="border-l-4 border-indigo-500 pl-4">
+              <h4 className="font-semibold text-gray-800 mb-2">How do I join my school?</h4>
+              <p className="text-gray-600">Ask your school for its join code and sign up with it. The school then checks your details, and may ask to see an ID or proof of age. You can see the events once it has approved you.</p>
+            </div>
+            <div className="border-l-4 border-indigo-500 pl-4">
+              <h4 className="font-semibold text-gray-800 mb-2">How do children and students join?</h4>
+              <p className="text-gray-600">Under 14, a parent adds the child to their own account. From 14, students sign up themselves. Until 18 they give a parent's email, and that parent has to approve in their own account.</p>
+            </div>
+            <div className="border-l-4 border-indigo-500 pl-4">
               <h4 className="font-semibold text-gray-800 mb-2">How do I register for an event?</h4>
               <p className="text-gray-600">Navigate to the "Events" page, browse available events, and click "Register" on any event you're interested in. You must be logged in to register.</p>
             </div>
@@ -91,7 +99,7 @@ const HelpPage = () => {
             </div>
             <div className="border-l-4 border-indigo-500 pl-4">
               <h4 className="font-semibold text-gray-800 mb-2">Can parents register their children for events?</h4>
-              <p className="text-gray-600">Parents can view events and manage their children's profiles. Children need to register for events using their own student accounts.</p>
+              <p className="text-gray-600">Yes. Open an event, press Register and choose the child. Students with their own account can also register themselves.</p>
             </div>
             <div className="border-l-4 border-indigo-500 pl-4">
               <h4 className="font-semibold text-gray-800 mb-2">What if an event is full?</h4>

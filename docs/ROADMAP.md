@@ -1,6 +1,6 @@
 # CampusCircle roadmap
 
-One place for what is done, what is next and why. Status: R1 built (2026-12-29), R2 next.
+One place for what is done, what is next and why. Status: R1 done, R2 built, R3 next (2026-12-30). The app runs on the owner's Mac with the database in Supabase; it moves online when there is a need. Setup today and target: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Goal
 
@@ -39,15 +39,15 @@ Both use the same steps: **Waiting → Approved / Declined / More information ne
 | # | Release | What it gives | Status |
 |---|---|---|---|
 | R0 | **Safe base**: backup, login and token checks, private events, working event files, Android build and icon | Ready to build on | Done 2026-12-29 |
-| R1 | **Show what it is**: public Tour page with videos, open Help, upcoming demo events, own icons on web and iPhone | Visitors understand the product without an account | Built |
-| R2 | **Approval to join**: join codes, waiting screen, approval screen with offline checks, parental consent | Only checked people get in | |
-| R3 | **Online**: hosting, separate development database, file storage, daily backup, spending alert | Reachable away from home | |
-| R4 | **Inter-school events**: open events, guests, eligibility rules, application approval | Other schools can take part | |
+| R1 | **Show what it is**: public Tour page with videos, open Help, upcoming demo events, own icons on web and iPhone | Visitors understand the product without an account | Done |
+| R2 | **Approval to join**: join codes, waiting screen, approval screen with offline checks, parental consent | Only checked people get in | Built |
+| R3 | **Inter-school events**: open events, guests, eligibility rules, application approval. Built and shown with the two demo schools | Other schools can take part | Next |
+| R4 | **Ready to move**: own development database, automatic backup, address settings, file storage | Moving becomes a small step; safer on the Mac too | |
 | R5 | **New school in minutes**: create a school from the app, own address and logo, limits per school | The SaaS model | |
 | R6 | **Notifications**: approved, declined, event changed, reminder (email first, then app) | People don't have to keep checking | |
 | R7 | **Plans and stores**: plans and payment, Play Store and App Store | Sell it | |
 
-R2 comes before R3 because open sign-up must not be online. R3 comes before R4 because other schools need to reach it.
+Moving online is not a release of its own: it happens when one of the reasons under [Moving off the Mac](#moving-off-the-mac) comes up. R4 can be pulled forward at any time. R7 needs the app online.
 
 ### R1: videos
 
@@ -58,41 +58,33 @@ Short, no voice, with captions, recorded from the real screens with made-up name
 | What is CampusCircle? | 41 s | R1 |
 | Parent: add a child, find an event, register | 40 s | R1, again after R2 |
 | School admin: create an event, add files, see who registered | 46 s | R1, again after R2 |
-| Joining your school and getting approved | 45 s | R2 |
-| Taking part in another school's event | 60 s | R4 |
+| Joining your school and getting approved | 50 s | R2 |
+| Taking part in another school's event | 60 s | R3 |
 
 Demo events get dates relative to today, so the demo never looks empty. Recording is scripted, so a changed screen means running it again.
 
 ### R2: approval to join
 
-- Sign-up asks for the join code instead of guessing the school from the email address (today: "bhis" in the address).
-- New accounts start as *waiting*. The backend refuses everything except their own status.
-- The approval screen described above, including children added by a parent.
-- Existing accounts are marked approved.
-- **Consent:** today a student of 14 can sign up alone. India's data protection rules (main duties expected from May 2027) are widely read as needing a parent's consent under 18. Plan: a parent approves every student under 18. Get proper legal advice before the first real school.
+How it works: [AUTH_AND_REGISTRATION.md](AUTH_AND_REGISTRATION.md).
 
-### R3: hosting
+- [x] Join code instead of guessing the school from the email address
+- [x] New accounts wait; the backend refuses everything except their own application
+- [x] Approval screen with offline checks, questions and history, including children added by a parent
+- [x] A parent approves every student under 18
+- [x] Existing accounts stay approved
 
-| Option | Cost | Good | Not so good |
-|---|---|---|---|
-| **A. Firebase Hosting + Cloud Run + Supabase (recommended)** | Small use should fit the free allowances; Supabase Pro from $25 a month when real schools join | Same setup as photo-booth, container already exists, can sit next to the database in Singapore, which also makes it faster | First call after a quiet time is slow |
-| B. Firebase Hosting + Render + Supabase | Free to try, paid to stay awake | No Google Cloud setup, deploys from GitHub | The free one sleeps after 15 minutes without use and is slow to wake |
-| C. The Mac with a tunnel | Free | Nothing to move | Stops whenever the Mac sleeps; demos only |
-| D. One rented server | Fixed monthly fee | Simple, always on | Updates, security and backups are our job |
+Left for later: verified email addresses (R6, when the app can send email); joining the records when a child added by a parent turns 14 and signs up; a short privacy notice at sign-up. India's data protection rules (main duties expected from May 2027) are widely read as needing a parent's consent under 18: get proper legal advice before the first real school.
 
-Needed for A:
+### R4: ready to move
 
-- [ ] Own Google Cloud project with a spending alert and a limit on instances
-- [ ] Backend in Singapore (`asia-southeast1`), beside the database
-- [ ] Event files in private Supabase Storage: a Cloud Run container loses its disk on restart
-- [ ] Secrets in Secret Manager, production settings for allowed web addresses
-- [ ] Separate database for development, so tests never touch live data
-- [ ] Daily backup kept outside Supabase, with a restore test
+Useful on the Mac already, and needed before any move.
+
+- [ ] Own database for development, so tests never touch live data
+- [ ] Automatic daily backup with event files, kept in a second place, with a restore test
+- [ ] Allowed web addresses from settings instead of fixed in the code
+- [ ] Event files can live in private Supabase Storage (switch in settings)
 - [ ] Limit on login and sign-up attempts
-- [ ] Demo accounts: own passwords, no public admin account, demo data reset every night
-- [ ] Android app built for the online address
-
-The free Supabase plan pauses after a week without use. Fine for a demo; move to Pro before the first real school.
+- [ ] Demo accounts: own passwords, and the Help page no longer shows an admin login
 
 ### R5: schools (tenants)
 
@@ -100,7 +92,7 @@ Keep one database schema per school, as built. Data is separated and one school 
 
 | School | Use |
 |---|---|
-| Demo-Circle | Public demo, reset every night |
+| Demo-Circle | Demo; once online, reset every night |
 | Demo-BHIS | Second demo that shows separation. If it stands for a real school, use a made-up name in public unless that school agrees |
 | Real schools | Own schema, join code, address (`/s/<school>`), logo, limits |
 
@@ -110,6 +102,43 @@ Keep one database schema per school, as built. Data is separated and one school 
 - [ ] Export or delete a school's data on request
 
 Plans (R7) can build on those limits: a free trial, a standard school plan and one with inter-school events and more file space. Prices are not decided.
+
+## Moving off the Mac
+
+Move one stage when its reason comes up, not before.
+
+| Stage | Reason to go there | Setup | Cost |
+|---|---|---|---|
+| **0. Now** | Building, and demos at home | Docker Desktop on the Mac, Supabase free | Free |
+| **1. Show it elsewhere** | Someone outside the home Wi-Fi should see a demo | Same Mac, with a temporary tunnel that is closed afterwards. New demo passwords first. Demo people only | Free |
+| **2. First real school** | A school wants to try it with real families | Web app and backend online, Supabase paid, everything in R4 done | Supabase Pro from $25 a month; the rest small at this size |
+| **3. Several schools** | A second paying school, or the first one feels slow | R5 and R6 done, monitoring, spending alert, more backend instances if needed | Grows with use |
+
+Rules that hold at every stage:
+
+- **No real families before stage 2.** Until then only demo people, because the Mac setup has no automatic backup and is not always on.
+- **Nothing is reachable from outside** while the demo accounts still use the public password.
+- Get legal advice on children's data before stage 2.
+
+### Where to host at stage 2
+
+| Option | Good | Not so good |
+|---|---|---|
+| **Cloud Run with Firebase Hosting (recommended)** | Same setup as photo-booth, can sit beside the database in Singapore, pays only for use | First call after a quiet time is slow |
+| Render with Firebase Hosting | No Google Cloud setup, deploys from GitHub | The free one sleeps after about 15 minutes; staying awake is paid |
+| Rented server | Fixed fee, always on | Updates, security and backups are our job |
+
+Choose when stage 2 comes; prices and free plans will have changed by then. The container is the same for all three.
+
+### Steps for stage 2
+
+- [ ] R4 finished
+- [ ] Hosting account with a spending alert and a limit on instances
+- [ ] Backend in Singapore, secrets in the host's secret store
+- [ ] Supabase Pro, so the database no longer pauses
+- [ ] Web app and Android app built for the online address
+- [ ] Demo data reset every night, apart from real schools
+- [ ] Try the whole flow online with demo people, then invite the school
 
 ## Decisions
 
@@ -122,7 +151,4 @@ Plans (R7) can build on those limits: a free trial, a standard school plan and o
 | 2026-12-29 | New people need a join code **and** admin approval (owner) |
 | 2026-12-29 | Visitors may see the short public notice of open events (owner) |
 | 2026-12-29 | Every student under 18 needs a parent's approval (owner) |
-
-### Open
-
-- **Hosting:** the owner asked for alternatives to Cloud Run. To settle before R3; R1 and R2 don't depend on it.
+| 2026-12-30 | The app stays on the Mac (Docker Desktop) with the database in Supabase, and moves online in stages when needed (owner) |

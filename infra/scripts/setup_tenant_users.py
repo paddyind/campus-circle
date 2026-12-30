@@ -153,7 +153,7 @@ def create_user(email, password, full_name, role, user_type, schema_auth, schema
             (auth_user_id, email),
         )
         db_execute(
-            f"INSERT INTO {schema_app}.users (id, role) VALUES (%s, %s) ON CONFLICT (id) DO UPDATE SET role = EXCLUDED.role",
+            f"INSERT INTO {schema_app}.users (id, role, approval_status) VALUES (%s, %s, 'approved') ON CONFLICT (id) DO UPDATE SET role = EXCLUDED.role, approval_status = 'approved'",
             (auth_user_id, role),
         )
         if user_type in ("admin", "parent"):
@@ -165,8 +165,8 @@ def create_user(email, password, full_name, role, user_type, schema_auth, schema
             )
         elif user_type == "student":
             db_execute(
-                f"""INSERT INTO {schema_app}.students (id, auth_user_id, full_name, dob, status)
-                   VALUES (%s, %s, %s, %s, 'active')
+                f"""INSERT INTO {schema_app}.students (id, auth_user_id, full_name, dob, status, approval_status)
+                   VALUES (%s, %s, %s, %s, 'active', 'approved')
                    ON CONFLICT (id) DO UPDATE SET auth_user_id = EXCLUDED.auth_user_id, full_name = EXCLUDED.full_name, dob = EXCLUDED.dob""",
                 (auth_user_id, auth_user_id, full_name, dob),
             )

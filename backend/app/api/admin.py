@@ -117,8 +117,10 @@ async def update_user_role(
         execute_query_in_schema(
             schema_app,
             tenant.get("schema_auth", "campus_circle_auth"),
-            "UPDATE campus_circle.users SET role = %s, updated_at = NOW() WHERE id = %s",
-            (new_role, user_id),
+            # Making someone staff is itself an approval; parents and students go through the approval screen.
+            """UPDATE campus_circle.users SET role = %s, updated_at = NOW(),
+                 approval_status = CASE WHEN %s IN ('parent', 'student') THEN approval_status ELSE 'approved' END WHERE id = %s""",
+            (new_role, new_role, user_id),
         )
         return {"message": f"User role updated to {new_role}", "user_id": user_id}
     except HTTPException:

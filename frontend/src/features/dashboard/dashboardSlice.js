@@ -1,6 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { getApiUrl, getApiHeaders } from '../../api/client';
-import { logout, loginUser, registerParent, registerStudent } from '../auth/authSlice';
+import { logout, loginUser } from '../auth/authSlice';
 
 export const fetchProfile = createAsyncThunk(
   'dashboard/fetchProfile',
@@ -115,12 +115,6 @@ const dashboardSlice = createSlice({
         state.profile = null;
       })
       .addCase(loginUser.fulfilled, (state, action) => {
-        if (action.payload?.profile) state.profile = action.payload.profile;
-      })
-      .addCase(registerParent.fulfilled, (state, action) => {
-        if (action.payload?.profile) state.profile = action.payload.profile;
-      })
-      .addCase(registerStudent.fulfilled, (state, action) => {
         if (action.payload?.profile) state.profile = action.payload.profile;
       });
   },

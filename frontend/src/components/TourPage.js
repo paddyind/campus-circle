@@ -10,9 +10,14 @@ const VIDEOS = [
     text: "A quick look at a school's events: the list, the calendar and the details of each event.",
   },
   {
+    id: 'joining',
+    title: 'Joining your school',
+    text: "Sign up with your school's join code, add your children, and the school approves you.",
+  },
+  {
     id: 'parent',
     title: 'For parents',
-    text: 'Find an event, add your child and register. Cancel later if plans change.',
+    text: 'Find an event and register your child. Cancel later if plans change.',
   },
   {
     id: 'admin',
@@ -27,7 +32,7 @@ const TourPage = () => {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="text-3xl font-bold text-gray-900 mb-3">See how it works</h1>
       <p className="text-gray-600 mb-10">
-        Three short videos, no sound needed. The people and events in them are made up.
+        Short videos, no sound needed. The people and events in them are made up.
       </p>
       <div className="space-y-10">
         {VIDEOS.map(({ id, title, text }) => (

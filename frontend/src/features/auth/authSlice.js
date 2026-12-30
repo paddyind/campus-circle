@@ -1,6 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 
-import { getApiUrl, getApiHeaders, setTenantSlug, clearStoredTenant } from '../../api/client';
+import { apiCall, getApiUrl, getApiHeaders, setTenantSlug, clearStoredTenant } from '../../api/client';
 
 /** Shown when the browser can't reach our own backend (as opposed to the backend answering with an error). */
 export const BACKEND_UNREACHABLE_MESSAGE = 'Unable to connect to server. Please check your connection and try again.';
@@ -21,6 +21,17 @@ const handleFetchError = async (response, defaultMessage) => {
   }
   return null;
 };
+
+const toUser = (profile) => ({
+  id: profile.id,
+  email: profile.email,
+  name: profile.full_name,
+  role: profile.role,
+  approvalStatus: profile.approval_status || 'approved', // super admins have none
+});
+
+/** True while the school hasn't approved this person: they only see their own application. */
+export const selectIsWaiting = (state) => Boolean(state.auth.user && state.auth.user.approvalStatus !== 'approved');
 
 // Login with Supabase
 export const loginUser = createAsyncThunk('auth/loginUser', async (credentials, { rejectWithValue }) => {
@@ -63,12 +74,7 @@ export const loginUser = createAsyncThunk('auth/loginUser', async (credentials, 
 
     if (profile) {
       return {
-        user: {
-          id: profile.id,
-          email: profile.email,
-          name: profile.full_name,
-          role: profile.role,
-        },
+        user: toUser(profile),
         token,
         currentTenant,
         allowedTenantSlugs: allowedSlugs,
@@ -90,188 +96,14 @@ export const loginUser = createAsyncThunk('auth/loginUser', async (credentials, 
   }
 });
 
-// Register Parent with Supabase
-export const registerParent = createAsyncThunk('auth/registerParent', async (userData, { rejectWithValue }) => {
+/** Sign up as "parent" or "student" with the school's join code, then log in. The school still has to approve. */
+export const signUp = createAsyncThunk('auth/signUp', async ({ role, ...details }, { dispatch, rejectWithValue }) => {
   try {
-    const response = await fetch(getApiUrl('/users/register/parent'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        email: userData.email,
-        full_name: userData.name,
-        password: userData.password,
-        phone: userData.phone || null,
-      }),
-    });
-
-    if (!response.ok) {
-      const errorMessage = await handleFetchError(response, 'Registration failed. Please check your information and try again.');
-      return rejectWithValue(errorMessage);
-    }
-
-    const data = await response.json();
-    
-    // After registration, automatically login
-    const loginResponse = await fetch(getApiUrl('/users/login'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        email: userData.email,
-        password: userData.password,
-      }),
-    });
-
-    if (loginResponse.ok) {
-      const loginData = await loginResponse.json();
-      const token = loginData.access_token;
-
-      // Fetch user profile
-      const profileResponse = await fetch(getApiUrl('/users/me'), {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-
-      if (profileResponse.ok) {
-        const profile = await profileResponse.json();
-        return {
-          user: {
-            id: profile.id,
-            email: profile.email,
-            name: profile.full_name,
-            role: profile.role,
-          },
-          token: token,
-          profile,
-        };
-      }
-
-      return {
-        user: {
-          email: userData.email,
-          name: userData.name,
-          role: 'parent',
-        },
-        token: token,
-        profile: null,
-      };
-    }
-
-    // Registration successful but auto-login failed
-    return {
-      user: {
-        email: userData.email,
-        name: userData.name,
-        role: 'parent',
-      },
-      token: null,
-      message: data.message || 'Registration successful. Please login.',
-    };
+    await apiCall(`/users/register/${role}`, { method: 'POST', body: details });
+    await dispatch(loginUser({ email: details.email, password: details.password })).unwrap();
+    return null;
   } catch (error) {
-    if (isNetworkError(error)) {
-      return rejectWithValue(BACKEND_UNREACHABLE_MESSAGE);
-    }
-    return rejectWithValue(error.message || 'Registration failed. Please try again.');
-  }
-});
-
-// Register Student with Supabase
-export const registerStudent = createAsyncThunk('auth/registerStudent', async (userData, { rejectWithValue }) => {
-  try {
-    // Calculate DOB from age
-    const today = new Date();
-    const birthYear = today.getFullYear() - parseInt(userData.age);
-    const dob = `${birthYear}-01-01`; // Approximate DOB
-
-    const response = await fetch(getApiUrl('/users/register/student'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        email: userData.email,
-        full_name: userData.name,
-        password: userData.password,
-        dob: dob,
-        school_id: userData.school_id || null,
-        class_id: userData.class_id || null,
-      }),
-    });
-
-    if (!response.ok) {
-      const errorMessage = await handleFetchError(response, 'Registration failed. Please check your information and try again.');
-      return rejectWithValue(errorMessage);
-    }
-
-    const data = await response.json();
-
-    // After registration, automatically login
-    const loginResponse = await fetch(getApiUrl('/users/login'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        email: userData.email,
-        password: userData.password,
-      }),
-    });
-
-    if (loginResponse.ok) {
-      const loginData = await loginResponse.json();
-      const token = loginData.access_token;
-
-      // Fetch user profile
-      const profileResponse = await fetch(getApiUrl('/users/me'), {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-
-      if (profileResponse.ok) {
-        const profile = await profileResponse.json();
-        return {
-          user: {
-            id: profile.id,
-            email: profile.email,
-            name: profile.full_name,
-            role: profile.role,
-          },
-          token: token,
-          profile,
-        };
-      }
-
-      return {
-        user: {
-          email: userData.email,
-          name: userData.name,
-          role: 'student',
-        },
-        token: token,
-        profile: null,
-      };
-    }
-
-    // Registration successful but auto-login failed
-    return {
-      user: {
-        email: userData.email,
-        name: userData.name,
-        role: 'student',
-      },
-      token: null,
-      message: data.message || 'Registration successful. Please login.',
-    };
-  } catch (error) {
-    if (isNetworkError(error)) {
-      return rejectWithValue(BACKEND_UNREACHABLE_MESSAGE);
-    }
-    return rejectWithValue(error.message || 'Registration failed. Please try again.');
+    return rejectWithValue(typeof error === 'string' ? error : error.message);
   }
 });
 
@@ -304,12 +136,7 @@ export const bootstrapAuth = createAsyncThunk(
       return rejectWithValue(meRes.status === 401 ? 'unauthorized' : 'failed');
     }
     const profile = await meRes.json();
-    const user = {
-      id: profile.id,
-      email: profile.email,
-      name: profile.full_name,
-      role: profile.role,
-    };
+    const user = toUser(profile);
     let currentTenant = null;
     let allowedTenantSlugs = [];
     // Super admin: always default to Demo-Circle on every app load (so it never shows BHIS by default)
@@ -412,41 +239,11 @@ const authSlice = createSlice({
         state.error = action.payload || action.error.message;
         state.isAuthenticated = false;
       })
-      .addCase(registerParent.pending, (state) => {
+      .addCase(signUp.pending, (state) => {
         state.status = 'loading';
         state.error = null;
       })
-      .addCase(registerParent.fulfilled, (state, action) => {
-        state.status = 'succeeded';
-        if (action.payload.token) {
-          state.isAuthenticated = true;
-          state.user = action.payload.user;
-          state.token = action.payload.token;
-          state.authCheckComplete = true;
-          localStorage.setItem('token', action.payload.token);
-        }
-        state.error = null;
-      })
-      .addCase(registerParent.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload || action.error.message;
-      })
-      .addCase(registerStudent.pending, (state) => {
-        state.status = 'loading';
-        state.error = null;
-      })
-      .addCase(registerStudent.fulfilled, (state, action) => {
-        state.status = 'succeeded';
-        if (action.payload.token) {
-          state.isAuthenticated = true;
-          state.user = action.payload.user;
-          state.token = action.payload.token;
-          state.authCheckComplete = true;
-          localStorage.setItem('token', action.payload.token);
-        }
-        state.error = null;
-      })
-      .addCase(registerStudent.rejected, (state, action) => {
+      .addCase(signUp.rejected, (state, action) => {
         state.status = 'failed';
         state.error = action.payload || action.error.message;
       })

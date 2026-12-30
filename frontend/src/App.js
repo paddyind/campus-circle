@@ -4,8 +4,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import LoginPage from './features/auth/components/LoginPage';
-import ParentRegisterPage from './features/auth/components/ParentRegisterPage';
-import StudentRegisterPage from './features/auth/components/StudentRegisterPage';
+import SignUpPage from './features/auth/components/SignUpPage';
+import WaitingPage from './features/joining/WaitingPage';
 import CurrentEventsPage from './features/events/components/CurrentEventsPage';
 import EventDetailPage from './features/events/components/EventDetailPage';
 import ProfilePage from './features/profile/components/ProfilePage';
@@ -17,13 +17,14 @@ import ContactPage from './features/contact/components/ContactPage';
 import AboutPage from './components/AboutPage';
 import TourPage from './components/TourPage';
 import { fetchEvents } from './features/events/eventsSlice';
-import { bootstrapAuth } from './features/auth/authSlice';
+import { bootstrapAuth, selectIsWaiting } from './features/auth/authSlice';
 import { setProfile } from './features/dashboard/dashboardSlice';
 
 const ParentDashboard = lazy(() => import('./features/dashboard/components/ParentDashboard'));
 const StudentDashboard = lazy(() => import('./features/dashboard/components/StudentDashboard'));
 const AdminDashboard = lazy(() => import('./features/dashboard/components/AdminDashboard'));
 const MyEventsPage = lazy(() => import('./features/dashboard/components/MyEventsPage'));
+const ApprovalsPage = lazy(() => import('./features/admin/components/ApprovalsPage'));
 const ManageUsers = lazy(() => import('./features/admin/components/ManageUsers'));
 const ManageEvents = lazy(() => import('./features/admin/components/ManageEvents'));
 const ManageSchools = lazy(() => import('./features/admin/components/ManageSchools'));
@@ -40,6 +41,7 @@ const PageFallback = () => (
 // Protected Route: wait for auth bootstrap so we don't flash Login then content
 const ProtectedRoute = ({ children }) => {
   const { token, authCheckComplete, user } = useSelector((state) => state.auth);
+  const isWaiting = useSelector(selectIsWaiting);
   if (token && !authCheckComplete) {
     return (
       <div className="flex flex-col items-center justify-center flex-1 py-24">
@@ -48,6 +50,7 @@ const ProtectedRoute = ({ children }) => {
       </div>
     );
   }
+  if (token && isWaiting) return <WaitingPage />;
   return token && user ? children : <Navigate to="/login" replace />;
 };
 
@@ -90,7 +93,7 @@ function HomePage() {
               See how it works
             </Link>
             <Link to="/register/parent" className="bg-white border-2 border-indigo-600 text-indigo-600 px-6 py-3 rounded-lg font-semibold hover:bg-indigo-50 transition-colors">
-              Register as Parent
+              Sign up
             </Link>
           </div>
         </div>
@@ -212,6 +215,7 @@ function HomePage() {
 function App() {
   const dispatch = useDispatch();
   const { token, authCheckComplete } = useSelector((state) => state.auth);
+  const isWaiting = useSelector(selectIsWaiting);
 
   // Single auth bootstrap when token exists: load user + profile + tenant once; then set profile in dashboard
   useEffect(() => {
@@ -234,10 +238,10 @@ function App() {
         <main className="flex-1 w-full flex flex-col">
         <Suspense fallback={<PageFallback />}>
         <Routes>
-            <Route path="/" element={<HomePage />} />
+            <Route path="/" element={isWaiting ? <WaitingPage /> : <HomePage />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/register/parent" element={<ParentRegisterPage />} />
-          <Route path="/register/student" element={<StudentRegisterPage />} />
+          <Route path="/register/parent" element={<SignUpPage key="parent" role="parent" />} />
+          <Route path="/register/student" element={<SignUpPage key="student" role="student" />} />
           <Route 
             path="/dashboard/parent" 
             element={
@@ -291,6 +295,7 @@ function App() {
               </ProtectedRoute>
             } 
           />
+          <Route path="/admin/approvals" element={<ProtectedRoute><ApprovalsPage /></ProtectedRoute>} />
           <Route 
             path="/admin/users" 
             element={

@@ -63,6 +63,7 @@ The videos on `/tour` are filmed by a script, against a private throwaway backen
 | 002_seed.sql | Demo-Circle seed (schools, events, roles) |
 | 003_tenants_multitenancy.sql | `public.tenants`, `public.super_admins`, Demo-BHIS schema + seed |
 | 004_event_resources_and_features.sql | `event_resources` table (both schemas), tenant feature flags |
+| 005_membership_approval.sql | Join codes, approval status, parent consent, approval history |
 
 Order is fixed in `db.py`; do not skip or reorder.
 

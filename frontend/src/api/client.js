@@ -51,3 +51,23 @@ export const getApiHeaders = (token, extra = {}) => {
   if (token) headers['Authorization'] = `Bearer ${token}`;
   return headers;
 };
+
+/** JSON request with the current token. Returns the answer, or throws an Error worded for the user. */
+export const apiCall = async (endpoint, { method = 'GET', body } = {}) => {
+  let response;
+  try {
+    response = await fetch(getApiUrl(endpoint), {
+      method,
+      headers: getApiHeaders(localStorage.getItem(TOKEN_STORAGE_KEY), body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  } catch {
+    throw new Error("Can't reach the server. Please check your connection and try again.");
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = data?.detail;
+    throw new Error((Array.isArray(detail) ? detail[0]?.msg : detail) || 'Something went wrong. Please try again.');
+  }
+  return data;
+};

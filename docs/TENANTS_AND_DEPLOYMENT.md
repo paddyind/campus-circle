@@ -12,7 +12,7 @@ From project root, with `.env` configured for your DB:
    ```bash
    ./infra/scripts/run.sh db setup
    ```
-   This uses the project’s `.venv` and `backend/requirements.txt` (created automatically if missing), runs migrations 001→004, then demo users (Demo-Circle + Demo-BHIS) and super admin.
+   This uses the project’s `.venv` and `backend/requirements.txt` (created automatically if missing), runs migrations 001→005, then demo users (Demo-Circle + Demo-BHIS) and super admin.
 
 2. **Or step by step:**  
    `./infra/scripts/run.sh db migrate` → then `./infra/scripts/run.sh setup_test_users` and `./infra/scripts/run.sh setup_super_admin` (or use `run.sh db setup` to do all at once).
@@ -80,9 +80,8 @@ Demo-Circle admins manage **only the Demo-Circle tenant** (users, schools, event
 
 **Tenant by login (backend):**
 
-- On **login**, the backend resolves which tenant the user belongs to by **email** (e.g. `bhis_parent@…` → demo-bhis). User check and auto-link use that tenant’s schema, so new users are linked to the correct tenant.
-- **Auto-link:** If the user is not in any tenant, they are created in the email-resolved tenant (not always Demo-Circle). Convention: local part `bhis_*` or containing `bhis` → demo-bhis; else → demo-circle.
-- **`GET /tenants/current`:** For users with access to multiple tenants, the API prefers the tenant that matches their email (e.g. BHIS parent sees Demo-BHIS even if they exist in both tenants).
+- People join a school with its **join code** and an admin's approval: see [AUTH_AND_REGISTRATION.md](AUTH_AND_REGISTRATION.md). An account without a school can't log in.
+- Each request uses the school in `X-Tenant` if the person belongs to it, otherwise the person's own school.
 - **Frontend:** After login or bootstrap, the app always sets the current tenant from the API for non–super-admins, so the UI matches the user’s tenant.
 
 **Session expiry and redirect:**
@@ -152,6 +151,7 @@ Demo-Circle admins manage **only the Demo-Circle tenant** (users, schools, event
 | `database/002_seed.sql` | Demo/seed data (schools, classes, roles, events). Reusable when provisioning a new tenant. |
 | `database/003_tenants_multitenancy.sql` | Creates `public.tenants`, `public.super_admins`, Demo-BHIS schemas, and BHIS seed data. Run after 001 and 002. |
 | `database/004_event_resources_and_features.sql` | Creates `event_resources` table (both schemas) and tenant feature flags. Run after 003. |
+| `database/005_membership_approval.sql` | Join codes, approval status, parent consent and approval history, for every tenant. Run after 004. |
 | `infra/scripts/run.sh setup_test_users` | Demo users for **Demo-Circle** and **Demo-BHIS** in Supabase Auth and per-tenant auth/app schemas. Run **after** migrations (003 for BHIS). |
 | `infra/scripts/setup_tenant_users.py <slug>` | Create/sync users for **one tenant** only (e.g. `demo-bhis`). Use after migrations so that tenant’s auth schema exists; ensures users appear in e.g. `campus_bhis_auth.users`. |
 
@@ -188,6 +188,8 @@ When Phase 3 is implemented:
 - **When to run what:** Run `./infra/scripts/run.sh db migrate` only when you need to apply or update schema (first deploy or new migrations). Run `./infra/scripts/run.sh db setup` only for a fresh/test environment (migrate + demo users + super admin). **Do not run `db reset`** on a DB you want to keep; it drops app schemas.
 
 ### 4.1 Overview
+
+Today the app runs on the owner's Mac. This section is for later: when to move and in which order is in [ROADMAP.md](ROADMAP.md#moving-off-the-mac).
 
 | Layer | Recommended (free) | Alternatives |
 |-------|--------------------|--------------|
@@ -255,7 +257,7 @@ The React frontend has been integrated with **Capacitor** to allow building it a
 
 ### 4.5 Database and Auth
 
-- Keep Supabase (PostgreSQL + Auth). Run `./infra/scripts/run.sh db migrate` (or `./infra/scripts/docker-manage.sh migrate`) including 001–004.  
+- Keep Supabase (PostgreSQL + Auth). Run `./infra/scripts/run.sh db migrate` (or `./infra/scripts/docker-manage.sh migrate`) including 001–005.  
 - Test data: `002_seed.sql` and `003_tenants_multitenancy.sql` for seed data; `run.sh setup_test_users` creates Demo-Circle and Demo-BHIS demo users.
 
 ### 4.6 CI and Test Data
@@ -293,8 +295,8 @@ Containers: **campus-circle-frontend** (serves the app at http://localhost via N
 
 | Document | Purpose |
 |----------|---------|
-| [ROADMAP.md](ROADMAP.md) | What is done and what comes next: approvals, hosting, inter-school events, new schools. |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | System overview, tenant model, Demo-Circle as default. |
+| [ROADMAP.md](ROADMAP.md) | What is done and what comes next: approvals, inter-school events, new schools, moving online. |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | How it runs today, the target setup, and rules that keep the move easy. |
 | [TENANTS_AND_DEPLOYMENT.md](TENANTS_AND_DEPLOYMENT.md) | This file: tenants (model, baseline, phases) and deployment. |
 | [DATABASE.md](DATABASE.md) | Schema details, migrations, backups. |
 | [FRONTEND_STANDARDS.md](FRONTEND_STANDARDS.md) | Frontend performance and auth UX standards. |

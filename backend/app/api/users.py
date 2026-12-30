@@ -1,121 +1,16 @@
 import psycopg2
 from fastapi import APIRouter, HTTPException, Depends
 from typing import Optional
-from app.schemas import ParentCreate, StudentCreate, UserLogin, UserProfile, Event, EventRegistration, ProfileUpdate, ContactSubmission, ContactSubmissionResponse, ChildCreate, ChildUpdate, EventRegistrationRequest
-from app.core.supabase import supabase
-from app.core.database import execute_query_one, execute_query, user_exists_in_schema
-from app.core.tenant_resolution import is_super_admin, resolve_tenant_by_email, get_all_tenants
-from app.core.tenant import set_current_tenant
+from app.schemas import UserLogin, UserProfile, Event, EventRegistration, ProfileUpdate, ContactSubmission, ContactSubmissionResponse, ChildCreate, ChildUpdate, EventRegistrationRequest
+from app.core.database import execute_query_one, execute_query, transaction, user_exists_in_schema
+from app.core.tenant_resolution import is_super_admin, get_all_tenants
 from app.core.service_errors import SERVICE_UNAVAILABLE_MESSAGE, is_service_unavailable
 from app.auth.dependencies import get_current_user
-from app.auth.roles import self_signup_role
+from app.api.membership import check_grade
+from app.core.membership import OWN_LOGIN_AGE, age_on
 
 router = APIRouter()
 
-
-def _validate_email_domain(email: str) -> None:
-    """Raise HTTPException if ALLOWED_EMAIL_DOMAINS is set and email domain is not allowed."""
-    from app.core.config import ALLOWED_EMAIL_DOMAINS
-    if not ALLOWED_EMAIL_DOMAINS:
-        return
-    if not email or "@" not in email:
-        raise HTTPException(status_code=400, detail="Invalid email format.")
-    domain = email.split("@", 1)[1].strip().lower()
-    if domain not in ALLOWED_EMAIL_DOMAINS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Registration is only allowed for emails from: {', '.join(ALLOWED_EMAIL_DOMAINS)}",
-        )
-
-
-def _sync_auth_user_to_campus_circle_auth(auth_user_id: str, email: str) -> None:
-    """Ensure auth user exists in campus_circle_auth.users (required for FK from campus_circle.users)."""
-    execute_query(
-        """INSERT INTO campus_circle_auth.users (id, email, email_confirmed_at)
-           VALUES (%s, %s, NOW())
-           ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, email_confirmed_at = EXCLUDED.email_confirmed_at""",
-        (auth_user_id, email),
-    )
-
-@router.post("/register/parent", status_code=201)
-async def register_parent(user_data: ParentCreate):
-    try:
-        _validate_email_domain(user_data.email)
-
-        from app.core.config import SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
-        import requests
-
-        admin_url = f"{SUPABASE_URL}/auth/v1/admin/users"
-        headers = {
-            'apikey': SUPABASE_SERVICE_ROLE_KEY,
-            'Authorization': f'Bearer {SUPABASE_SERVICE_ROLE_KEY}',
-            'Content-Type': 'application/json'
-        }
-
-        # Check if user already exists in Auth (list users and find by email)
-        check_response = requests.get(admin_url, headers=headers, timeout=10)
-        if check_response.status_code == 200:
-            existing_users = check_response.json().get('users', [])
-            email_lower = user_data.email.lower()
-            match = next((u for u in existing_users if (u.get('email') or '').lower() == email_lower), None)
-            if match:
-                auth_user_id = match['id']
-                existing_user = execute_query_one(
-                    "SELECT id FROM campus_circle.users WHERE id = %s",
-                    (auth_user_id,)
-                )
-                if existing_user:
-                    raise HTTPException(status_code=400, detail="User already registered in Campus Circle")
-
-                _sync_auth_user_to_campus_circle_auth(auth_user_id, user_data.email)
-                execute_query(
-                    "INSERT INTO campus_circle.users (id, role) VALUES (%s, %s) ON CONFLICT (id) DO UPDATE SET role = %s",
-                    (auth_user_id, 'parent', 'parent')
-                )
-                execute_query(
-                    "INSERT INTO campus_circle.parents (id, email, full_name, phone) VALUES (%s, %s, %s, %s) ON CONFLICT (id) DO UPDATE SET email = %s, full_name = %s, phone = %s",
-                    (auth_user_id, user_data.email, user_data.full_name, user_data.phone or 'N/A', user_data.email, user_data.full_name, user_data.phone or 'N/A')
-                )
-                return {"message": "Account linked to Campus Circle successfully. You can now use Campus Circle with your existing account."}
-
-        # Create new user via Admin API
-        user_data_payload = {
-            'email': user_data.email,
-            'password': user_data.password,
-            'email_confirm': True,
-            'auto_confirm': True,
-            'user_metadata': {
-                'full_name': user_data.full_name,
-                'role': 'parent'
-            }
-        }
-        create_response = requests.post(admin_url, headers=headers, json=user_data_payload, timeout=10)
-        if create_response.status_code not in [200, 201]:
-            error_text = create_response.text[:200]
-            raise HTTPException(status_code=400, detail=f"Failed to create user: {error_text}")
-
-        auth_user = create_response.json()
-        auth_user_id = auth_user['id']
-
-        _sync_auth_user_to_campus_circle_auth(auth_user_id, user_data.email)
-        execute_query(
-            "INSERT INTO campus_circle.users (id, role) VALUES (%s, %s) ON CONFLICT (id) DO UPDATE SET role = %s",
-            (auth_user_id, 'parent', 'parent')
-        )
-        execute_query(
-            "INSERT INTO campus_circle.parents (id, email, full_name, phone) VALUES (%s, %s, %s, %s) ON CONFLICT (id) DO UPDATE SET email = %s, full_name = %s, phone = %s",
-            (auth_user_id, user_data.email, user_data.full_name, user_data.phone or 'N/A', user_data.email, user_data.full_name, user_data.phone or 'N/A')
-        )
-
-        return {"message": "Parent registered successfully."}
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        import logging
-        logger = logging.getLogger(__name__)
-        logger.error(f"Error registering parent: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Registration failed: {str(e)[:200]}")
 
 @router.post("/login")
 async def login(credentials: UserLogin):
@@ -223,93 +118,10 @@ async def login(credentials: UserLogin):
         if not auth_response or not auth_response.session:
             raise HTTPException(status_code=401, detail="Invalid login credentials")
 
-        # Resolve tenant by email so we check/auto-link in the correct schema (e.g. bhis_* -> demo-bhis)
-        tenant_for_user = resolve_tenant_by_email(credentials.email or "")
-        if tenant_for_user and not is_super_admin(auth_response.user.id):
-            set_current_tenant(tenant_for_user)
-
-        # Check if user exists in the resolved tenant's schema (campus_circle or campus_bhis, etc.)
-        user_check = execute_query_one(
-            "SELECT * FROM campus_circle.users WHERE id = %s",
-            (auth_response.user.id,)
-        )
-        
-        if not user_check:
-            # Super admins can log in without being in any tenant's users table — skip auto-link
-            if is_super_admin(auth_response.user.id):
-                user_check = True
-            else:
-                # If not in email-resolved tenant, check if user exists in another (e.g. previously wrong tenant)
-                auth_user_id = auth_response.user.id
-                for t in get_all_tenants():
-                    if tenant_for_user and t.get("slug") == tenant_for_user.get("slug"):
-                        continue
-                    if user_exists_in_schema(t["schema_app"], auth_user_id):
-                        set_current_tenant(t)
-                        user_check = True
-                        break
-                if not user_check:
-                    # User not in any tenant - auto-link to tenant resolved by email
-                    # Sync auth mirror first, then app schema (execute_query uses current tenant)
-                    try:
-                        _sync_auth_user_to_campus_circle_auth(auth_response.user.id, credentials.email)
-                        user_metadata = getattr(auth_response.user, 'user_metadata', {}) or {}
-                        existing_role_row = execute_query_one(
-                            "SELECT role FROM campus_circle.users WHERE id = %s",
-                            (auth_response.user.id,)
-                        )
-                        if existing_role_row:
-                            role = existing_role_row['role']
-                        else:
-                            role = self_signup_role(user_metadata)
-                        existing_role_row = execute_query_one(
-                            "SELECT role FROM campus_circle.users WHERE id = %s",
-                            (auth_response.user.id,)
-                        )
-                        if existing_role_row and existing_role_row.get('role'):
-                            role = existing_role_row['role']
-                            execute_query(
-                                "INSERT INTO campus_circle.users (id, role) VALUES (%s, %s) ON CONFLICT (id) DO UPDATE SET role = campus_circle.users.role",
-                                (auth_response.user.id, role)
-                            )
-                        else:
-                            execute_query(
-                                "INSERT INTO campus_circle.users (id, role) VALUES (%s, %s) ON CONFLICT (id) DO UPDATE SET role = EXCLUDED.role",
-                                (auth_response.user.id, role)
-                            )
-                        if role == 'parent':
-                            execute_query(
-                                """INSERT INTO campus_circle.parents (id, email, full_name, phone) 
-                                   VALUES (%s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
-                                (auth_response.user.id, credentials.email, user_metadata.get('full_name', 'User'), '')
-                            )
-                        elif role == 'student':
-                            execute_query(
-                                """INSERT INTO campus_circle.students (id, full_name, status) 
-                                   VALUES (%s, %s, 'active') ON CONFLICT (id) DO NOTHING""",
-                                (auth_response.user.id, user_metadata.get('full_name', 'User'))
-                            )
-                        user_check = execute_query_one(
-                            "SELECT * FROM campus_circle.users WHERE id = %s",
-                            (auth_response.user.id,)
-                        )
-                        schema_name = (tenant_for_user or {}).get("schema_app", "campus_circle")
-                        print(f"Auto-linked user {credentials.email} to {schema_name} schema with role {role}.")
-                    except Exception as link_error:
-                        import logging
-                        logger = logging.getLogger(__name__)
-                        logger.error(f"Auto-linking error: {str(link_error)}")
-                        print(f"Auto-linking failed: {str(link_error)}")
-
-        if not user_check:
-            # Super admins (in public.super_admins) can log in without being in any tenant's users table
-            if is_super_admin(auth_response.user.id):
-                user_check = True
-            else:
-                raise HTTPException(
-                    status_code=403,
-                    detail="Please register for Campus Circle first. Your account exists but is not linked to this application."
-                )
+        # An account alone is not enough: people join a school with its code (api/membership.py).
+        user_id = auth_response.user.id
+        if not is_super_admin(user_id) and not any(user_exists_in_schema(x["schema_app"], user_id) for x in get_all_tenants()):
+            raise HTTPException(status_code=403, detail="Your account isn't part of a school yet. Please sign up with your school's join code.")
 
         return {
             "access_token": auth_response.session.access_token,
@@ -341,93 +153,6 @@ async def login(credentials: UserLogin):
             raise HTTPException(status_code=401, detail="Invalid login credentials")
         raise HTTPException(status_code=500, detail=f"Login error: {error_msg[:200]}")
 
-@router.post("/register/student", status_code=201)
-async def register_student(user_data: StudentCreate):
-    try:
-        if not user_data.password:
-            raise HTTPException(status_code=400, detail="Password is required for students 14 and older")
-        _validate_email_domain(user_data.email)
-
-        from app.core.config import SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
-        import requests
-
-        admin_url = f"{SUPABASE_URL}/auth/v1/admin/users"
-        headers = {
-            'apikey': SUPABASE_SERVICE_ROLE_KEY,
-            'Authorization': f'Bearer {SUPABASE_SERVICE_ROLE_KEY}',
-            'Content-Type': 'application/json'
-        }
-
-        check_response = requests.get(admin_url, headers=headers, timeout=10)
-        if check_response.status_code == 200:
-            existing_users = check_response.json().get('users', [])
-            email_lower = user_data.email.lower()
-            match = next((u for u in existing_users if (u.get('email') or '').lower() == email_lower), None)
-            if match:
-                auth_user_id = match['id']
-                existing_user = execute_query_one(
-                    "SELECT id FROM campus_circle.users WHERE id = %s",
-                    (auth_user_id,)
-                )
-                if existing_user:
-                    raise HTTPException(status_code=400, detail="User already registered in Campus Circle")
-
-                _sync_auth_user_to_campus_circle_auth(auth_user_id, user_data.email)
-                execute_query(
-                    "INSERT INTO campus_circle.users (id, role) VALUES (%s, %s) ON CONFLICT (id) DO UPDATE SET role = %s",
-                    (auth_user_id, 'student', 'student')
-                )
-                execute_query(
-                    "INSERT INTO campus_circle.students (id, auth_user_id, full_name, dob, status) VALUES (%s, %s, %s, %s, %s) ON CONFLICT (id) DO UPDATE SET auth_user_id = EXCLUDED.auth_user_id, full_name = EXCLUDED.full_name, dob = EXCLUDED.dob, status = EXCLUDED.status",
-                    (auth_user_id, auth_user_id, user_data.full_name, user_data.dob.isoformat() if user_data.dob else None, 'active')
-                )
-                if user_data.parent_id:
-                    execute_query(
-                        "INSERT INTO campus_circle.parent_students (parent_id, student_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
-                        (user_data.parent_id, auth_user_id)
-                    )
-                return {"message": "Account linked to Campus Circle successfully. You can now use Campus Circle with your existing account."}
-
-        user_data_payload = {
-            'email': user_data.email,
-            'password': user_data.password,
-            'email_confirm': True,
-            'auto_confirm': True,
-            'user_metadata': {
-                'full_name': user_data.full_name,
-                'role': 'student'
-            }
-        }
-        create_response = requests.post(admin_url, headers=headers, json=user_data_payload, timeout=10)
-        if create_response.status_code not in [200, 201]:
-            error_text = create_response.text[:200]
-            raise HTTPException(status_code=400, detail=f"Failed to create user: {error_text}")
-
-        auth_user = create_response.json()
-        auth_user_id = auth_user['id']
-
-        _sync_auth_user_to_campus_circle_auth(auth_user_id, user_data.email)
-        execute_query(
-            "INSERT INTO campus_circle.users (id, role) VALUES (%s, %s) ON CONFLICT (id) DO UPDATE SET role = %s",
-            (auth_user_id, 'student', 'student')
-        )
-        execute_query(
-            "INSERT INTO campus_circle.students (id, auth_user_id, full_name, dob, status) VALUES (%s, %s, %s, %s, %s) ON CONFLICT (id) DO UPDATE SET auth_user_id = EXCLUDED.auth_user_id, full_name = EXCLUDED.full_name, dob = EXCLUDED.dob, status = EXCLUDED.status",
-            (auth_user_id, auth_user_id, user_data.full_name, user_data.dob.isoformat() if user_data.dob else None, 'active')
-        )
-        if user_data.parent_id:
-            execute_query(
-                "INSERT INTO campus_circle.parent_students (parent_id, student_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
-                (user_data.parent_id, auth_user_id)
-            )
-
-        return {"message": "Student registered successfully."}
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
 @router.get("/me", response_model=UserProfile)
 async def get_my_profile(current_user: dict = Depends(get_current_user)):
     from app.core.tenant_resolution import is_super_admin
@@ -453,7 +178,7 @@ async def get_my_profile(current_user: dict = Depends(get_current_user)):
 
         # First, get the user's role from the current tenant's users table
         user_row = execute_query_one(
-            "SELECT role FROM campus_circle.users WHERE id = %s",
+            "SELECT role, approval_status FROM campus_circle.users WHERE id = %s",
             (user_id,)
         )
         if not user_row:
@@ -485,8 +210,8 @@ async def get_my_profile(current_user: dict = Depends(get_current_user)):
                 "SELECT * FROM campus_circle.students WHERE id = %s",
                 (user_id,)
             )
-        elif role == 'admin':
-            # Admin users are stored in parents table for profile purposes
+        elif role in ('admin', 'event_organizer', 'event_owner'):
+            # Staff are stored in parents table for profile purposes
             profile_row = execute_query_one(
                 "SELECT * FROM campus_circle.parents WHERE id = %s",
                 (user_id,)
@@ -513,6 +238,7 @@ async def get_my_profile(current_user: dict = Depends(get_current_user)):
         # Add email, role, and is_super_admin to the response (tenant admins are not super admins)
         profile_dict = dict(profile_row)
         profile_dict['role'] = role
+        profile_dict['approval_status'] = user_row['approval_status']
         profile_dict['email'] = current_user.get('email') or profile_dict.get('email') or ''
         profile_dict['is_super_admin'] = False
         return profile_dict
@@ -558,6 +284,10 @@ async def update_my_profile(profile_update: ProfileUpdate, current_user: dict = 
         if role == 'parent' and profile_update.phone:
             update_fields['phone'] = profile_update.phone
         if role == 'student' and profile_update.dob:
+            # The school checked the age, so only the school can let it change (by asking for more information).
+            saved = execute_query_one("SELECT dob FROM campus_circle.students WHERE id = %s", (user_id,))
+            if saved and saved["dob"] and saved["dob"] != profile_update.dob:
+                raise HTTPException(status_code=403, detail="Please ask your school to change your date of birth.")
             update_fields['dob'] = profile_update.dob.isoformat() if hasattr(profile_update.dob, 'isoformat') else profile_update.dob
 
         if not update_fields:
@@ -720,28 +450,21 @@ async def register_for_event(
         else:
             raise HTTPException(status_code=403, detail="Invalid user role for event registration")
         
-        # Verify the student exists
-        student = execute_query_one(
-            "SELECT id FROM campus_circle.students WHERE id = %s",
-            (student_id_to_register,)
-        )
-        if not student:
-            raise HTTPException(status_code=404, detail="Student not found")
-        
-        # Check if already registered
-        existing_registration = execute_query_one(
-            "SELECT * FROM campus_circle.event_registrations WHERE student_id = %s AND event_id = %s",
-            (student_id_to_register, event_id)
-        )
-        if existing_registration:
-            raise HTTPException(status_code=400, detail="This child is already registered for this event")
-        
-        # Register the student for the event
-        execute_query(
-            "INSERT INTO campus_circle.event_registrations (student_id, event_id) VALUES (%s, %s) ON CONFLICT (student_id, event_id) DO NOTHING",
-            (student_id_to_register, event_id)
-        )
-        
+        with transaction() as run:
+            # Locking the event makes sign-ups for the last places wait for each other.
+            event = run("SELECT max_registrations FROM campus_circle.events WHERE id = %s FOR UPDATE", (event_id,))[0]
+            student = run("SELECT approval_status FROM campus_circle.students WHERE id = %s", (student_id_to_register,))
+            if not student:
+                raise HTTPException(status_code=404, detail="Student not found")
+            if student[0]["approval_status"] != "approved":
+                raise HTTPException(status_code=403, detail="The school still has to approve this child. You can register after that.")
+            registered = run("SELECT student_id FROM campus_circle.event_registrations WHERE event_id = %s", (event_id,))
+            if any(str(r["student_id"]) == str(student_id_to_register) for r in registered):
+                raise HTTPException(status_code=400, detail="This child is already registered for this event")
+            if event["max_registrations"] is not None and len(registered) >= event["max_registrations"]:
+                raise HTTPException(status_code=409, detail="This event is full.")
+            run("INSERT INTO campus_circle.event_registrations (student_id, event_id) VALUES (%s, %s)", (student_id_to_register, event_id))
+
         # Return the registration
         return {
             "user_id": str(student_id_to_register),
@@ -869,17 +592,16 @@ async def add_child(child_data: ChildCreate, current_user: dict = Depends(get_cu
         if not user_row or user_row['role'] != 'parent':
             raise HTTPException(status_code=403, detail="Only parents can add children")
         
-        # Calculate age
-        from datetime import date
-        today = date.today()
-        age = today.year - child_data.dob.year - ((today.month, today.day) < (child_data.dob.month, child_data.dob.day))
-        
-        if age >= 14:
+        age = age_on(child_data.dob)
+        if age < 0:
+            raise HTTPException(status_code=400, detail="Please check the date of birth.")
+        if age >= OWN_LOGIN_AGE:
             raise HTTPException(
-                status_code=400, 
+                status_code=400,
                 detail="Children 14 and older must create their own student account"
             )
-        
+        check_grade(child_data.school_id or None, child_data.class_id or None)
+
         # Get parent's email to use as default for child
         parent_email_row = execute_query_one(
             """
@@ -907,8 +629,8 @@ async def add_child(child_data: ChildCreate, current_user: dict = Depends(get_cu
         # Insert student record WITHOUT auth account (children under 14 don't need auth)
         execute_query(
             """
-            INSERT INTO campus_circle.students (id, email, full_name, dob, status, school_id, class_id, auth_user_id) 
-            VALUES (%s, %s, %s, %s, %s, %s, %s, NULL) 
+            INSERT INTO campus_circle.students (id, email, full_name, dob, status, school_id, class_id, auth_user_id, approval_status) 
+            VALUES (%s, %s, %s, %s, %s, %s, %s, NULL, 'pending') 
             ON CONFLICT (id) DO UPDATE SET 
                 full_name = EXCLUDED.full_name, 
                 dob = EXCLUDED.dob, 
@@ -936,7 +658,7 @@ async def add_child(child_data: ChildCreate, current_user: dict = Depends(get_cu
         # Return the created child
         child = execute_query_one(
             """
-            SELECT s.id, s.full_name, s.dob, s.status, s.school_id, s.class_id, s.email, s.auth_user_id
+            SELECT s.id, s.full_name, s.dob, s.status, s.school_id, s.class_id, s.email, s.auth_user_id, s.approval_status
             FROM campus_circle.students s
             WHERE s.id = %s
             """,
@@ -969,9 +691,14 @@ async def get_my_children(current_user: dict = Depends(get_current_user)):
         children = execute_query(
             """
             SELECT s.id, s.full_name, s.dob, s.status, s.school_id, s.class_id,
-                   u.email
+                   COALESCE(u.email, s.email) AS email, u.id IS NOT NULL AS has_login, s.approval_status,
+                   sch.name AS school_name, c.name AS class_name,
+                   (SELECT h.message FROM campus_circle.approval_history h
+                      WHERE h.student_id = s.id AND h.action <> 'reply' ORDER BY h.id DESC LIMIT 1) AS approval_message
             FROM campus_circle.parent_students ps
             JOIN campus_circle.students s ON ps.student_id = s.id
+            LEFT JOIN campus_circle.schools sch ON sch.id = s.school_id
+            LEFT JOIN campus_circle.classes c ON c.id = s.class_id
             LEFT JOIN campus_circle_auth.users u ON s.id = u.id
             WHERE ps.parent_id = %s
             ORDER BY s.full_name
@@ -1011,6 +738,18 @@ async def update_child(child_id: str, child_data: ChildUpdate, current_user: dic
                 status_code=403, 
                 detail="You can only update your own children"
             )
+        old = execute_query_one(
+            """SELECT s.full_name, s.dob, s.school_id, s.class_id, s.approval_status, u.id AS login_id FROM campus_circle.students s
+               LEFT JOIN campus_circle.users u ON u.id = s.id WHERE s.id = %s""", (child_id,))
+        if old["login_id"]:
+            raise HTTPException(status_code=403, detail="This student has their own account and changes it there.")
+        new = {k: v for k, v in child_data.dict(exclude_unset=True).items() if k in ("full_name", "dob", "school_id", "class_id")}
+        changed = any(str(v or "") != str(old[k] or "") for k, v in new.items() if v is not None)
+        if changed:
+            merged = {k: new[k] if new.get(k) is not None else old[k] for k in ("dob", "school_id", "class_id")}
+            if not merged["dob"] or not 0 <= age_on(merged["dob"]) < OWN_LOGIN_AGE:
+                raise HTTPException(status_code=400, detail="Children 14 and older must create their own student account")
+            check_grade(str(merged["school_id"] or "") or None, str(merged["class_id"] or "") or None)
         
         # Build update query dynamically based on provided fields
         update_fields = []
@@ -1039,6 +778,9 @@ async def update_child(child_id: str, child_data: ChildUpdate, current_user: dic
         if not update_fields:
             raise HTTPException(status_code=400, detail="No fields to update")
         
+        # The school checked these details, so it checks again when they change. An answer to its question does the same.
+        if changed or old["approval_status"] == "more_info":
+            update_fields.append("approval_status = 'pending'")
         update_fields.append("updated_at = NOW()")
         update_values.append(child_id)
         
@@ -1053,7 +795,7 @@ async def update_child(child_id: str, child_data: ChildUpdate, current_user: dic
         # Return updated child
         child = execute_query_one(
             """
-            SELECT s.id, s.full_name, s.dob, s.status, s.school_id, s.class_id, s.email, s.auth_user_id
+            SELECT s.id, s.full_name, s.dob, s.status, s.school_id, s.class_id, s.email, s.auth_user_id, s.approval_status
             FROM campus_circle.students s
             WHERE s.id = %s
             """,

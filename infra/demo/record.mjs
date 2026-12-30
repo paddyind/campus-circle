@@ -5,7 +5,7 @@
  *   infra/scripts/docker-manage.sh dev          # the web app on http://localhost:3100
  *   infra/demo/stack.sh up                      # private demo backend, never the real data
  *   npm i --no-save playwright                  # once, or set PLAYWRIGHT_PATH to an existing install
- *   node infra/demo/record.mjs [overview parent admin]
+ *   node infra/demo/record.mjs [overview joining parent admin]
  *   infra/demo/stack.sh down
  *
  * The app's API calls are sent to the demo backend, whatever address it was built with.
@@ -134,14 +134,8 @@ const VIDEOS = {
       await s.tap(s.f.locator('a[href="/events/bbbbbbbb-0000-4000-8000-000000000002"]').first(), 1000);
       await s.say("Read the details", "Date, time, venue and free seats.", 2600);
       await s.tap(s.button(/Register/), 1200);
-      await s.say("First time? Add your child", "Children under 14 don't need their own login.", 1500);
-      await s.tap(s.button(/Add a/), 600);
-      await s.type(s.field("Full Name"), "Aarav Nair");
-      await s.field("Date of Birth").fill("2017-06-14");
-      await s.wait(900);
-      await s.tap(s.f.locator('form button[type="submit"]').last(), 1800);
-      const child = s.f.locator("button", { hasText: "Aarav Nair" }).first();
-      if (await child.isVisible()) { await s.say("Choose the child", "Add as many children as you need.", 900); await s.tap(child, 1800); }
+      await s.say("Choose the child", "All children the school has approved.", 1500);
+      await s.tap(s.button(/Aarav Nair/), 1800);
       await s.button(/Cancel Aarav/).waitFor({ timeout: 20000 });
       await s.f.getByText("Registration Status").evaluate((e) => e.scrollIntoView({ block: "center", behavior: "smooth" }));
       await s.wait(700);
@@ -149,6 +143,55 @@ const VIDEOS = {
       await s.open("/my-events");
       await s.say("My Events", "Every registration for your children, in one list.", 3500);
       await s.card("That's it", "Your child is on the list, and the organizer can see it.", 3000);
+    },
+  },
+  joining: {
+    layout: "phone", title: "Joining your school",
+    async run(s) {
+      const label = (text) => s.f.getByLabel(text, { exact: true });
+      await s.card("Joining your school", "Sign up with the school's code. The school approves you.", 3000);
+      await s.uncover();
+      await s.open("/register/parent");
+      await s.say("Enter the join code", "You get it from your school.", 900);
+      await s.type(label("Join code"), "DEMQ2345");
+      await s.f.getByText("You are joining").waitFor();
+      await s.say("Your details", "So the school knows who you are.", 600);
+      await s.type(label("Full name"), "Anil Kumar");
+      await s.type(label("Email"), `anil${Date.now() % 1000}@example.com`);
+      await s.type(label("Phone"), "555-0177");
+      await s.type(label("Password"), "demo-only");
+      await s.type(label("Repeat password"), "demo-only");
+      await s.tap(s.button("Sign up", true), 0);
+      await s.button("Add a child under 14").waitFor({ timeout: 20000 });
+      await s.say("Now the school checks", "Until then you can't see any events.", 2800);
+      await s.say("Add your children", "Under 14 they don't need their own login.", 600);
+      await s.tap(s.button("Add a child under 14"), 700);
+      await s.type(label("Full name"), "Tia Kumar");
+      await label("Date of birth").fill("2017-02-01");
+      await label("School").selectOption({ index: 1 });
+      await label("Grade").selectOption({ index: 3 });
+      await s.wait(900);
+      await s.tap(s.button("Add child", true), 2500);
+      await s.card("Meanwhile, at the school", "The admin sees who is waiting.", 2500);
+      await s.f.evaluate(() => localStorage.clear());
+      await s.f.goto(APP);
+      await s.signIn("priya@example.com");
+      await s.open("/admin/approvals");
+      const person = (name) => s.f.locator("article", { has: s.f.getByRole("heading", { name }) });
+      await person("Anil Kumar").waitFor({ timeout: 20000 });
+      await person("Anil Kumar").evaluate((e) => e.scrollIntoView({ block: "start" }));
+      await s.say("The admin checks", "", 0);
+      await s.uncover();
+      await s.say("The admin checks", "In person or by phone. The app notes what was checked, not copies of documents.", 2500);
+      await s.tap(person("Anil Kumar").getByLabel("School ID seen"), 900);
+      await s.tap(person("Anil Kumar").getByRole("button", { name: "Approve", exact: true }), 1200);
+      await person("Tia Kumar").evaluate((e) => e.scrollIntoView({ block: "start", behavior: "smooth" }));
+      await s.wait(900);
+      await s.say("Then the child", "Age, school and grade are shown.", 1800);
+      await s.tap(person("Tia Kumar").getByLabel("Grade confirmed with the school"), 900);
+      await s.tap(person("Tia Kumar").getByRole("button", { name: "Approve", exact: true }), 0);
+      await s.scroll(0, 1500);
+      await s.card("Welcome!", "Now the family sees the events and can register.", 3000);
     },
   },
   admin: {

@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Approval to join:** people sign up with their school's join code and wait until an admin approves them under Manage → Approvals. The admin sees age, school and grade, ticks what was checked outside the app, and can ask a question. Every decision is kept with name and time. Students under 18 also need a parent's approval. Existing people stay approved. Needs `database/005_membership_approval.sql`.
+- **Tour:** a video about joining a school.
 - **Tour:** public page (`/tour`) with three short captioned videos: what CampusCircle is, for parents, for schools. Linked from the menu, home and Help. Filmed from the real screens with made-up people by `infra/demo/` (see its scripts), so they can be filmed again when screens change.
 - **`db demo-dates`:** moves the demo events so they are upcoming again. `db setup` does it too.
 - **Icons:** the web app, browser tab and iPhone app now use CampusCircle's own icon.
@@ -20,12 +22,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Android icon and splash:** CampusCircle's own (open book in a circle, indigo to purple) instead of Capacitor's defaults, including a themed icon for Android 13+. Redraw with `frontend/scripts/make-icons.py`.
 
 ### Security
+- **Accounts:** signing up with an email that already has an account needs that account's password. Before, anyone could link someone else's account to a school. Students can no longer attach themselves to any parent by id.
 - **Events:** events, schools and event files need a login, and only people of that school (or a super admin) can see them. Before, anyone could read either school's events. The home page asks visitors to log in.
 - **Roles:** an account's own sign-up data can no longer make it an admin; on first login it can only become a parent or student.
 - **Super admin password:** `setup_super_admin` has no default password any more, needs at least 12 characters, updates an existing account and no longer prints the password.
 - **Login tokens:** the backend accepts a token only when Supabase confirms it. Before, a token Supabase rejected (or couldn't check) was read without verification, so anyone could pose as any user. Now a bad token gets 401 and an unreachable Supabase gets 503, both readable by the browser (CORS headers included).
 
 ### Fixed
+- **Full events:** the server now refuses registrations when all places are taken, also when several people press at once.
+- **Student sign-up** asks for the date of birth. Before, it saved 1 January of a guessed year.
+- **BHIS login** no longer depends on "bhis" being in the email address.
+- **Profile:** changing a child's details works; the old Edit and Remove buttons did nothing.
 - **Creating an event with a "cancel by" time** showed an error although the event was saved.
 - **Event form:** the text box lost focus after every letter, and saving an edited event shifted its times by the time zone difference.
 - **Event page:** the number of registrations updates right after registering, and reads "8 of 100 places taken".

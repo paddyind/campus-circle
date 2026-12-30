@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchMyEvents } from '../dashboardSlice';
 import { Link } from 'react-router-dom';
+import ConsentRequests from '../../joining/ConsentRequests';
 
 const ParentDashboard = () => {
   const dispatch = useDispatch();
@@ -22,6 +23,7 @@ const ParentDashboard = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="text-3xl font-bold text-gray-900 mb-8">Parent Dashboard</h1>
+      <ConsentRequests />
 
       {profile && (
         <div className="bg-white shadow-lg rounded-lg p-8 mb-8">

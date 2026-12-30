@@ -5,7 +5,7 @@ from app.auth.middleware import AuthMiddleware
 from app.auth.tenant_middleware import TenantMiddleware
 from app.auth.dependencies import get_current_user
 from app.auth.roles import RoleChecker
-from app.api import users, events, admin, tenants
+from app.api import approvals, users, events, admin, membership, tenants
 
 app = FastAPI(redirect_slashes=False)
 
@@ -38,6 +38,8 @@ else:
         max_age=86400,
     )
 
+app.include_router(membership.router, prefix="/api/users", tags=["joining"])
+app.include_router(approvals.router, prefix="/api/approvals", tags=["approvals"])
 app.include_router(users.router, prefix="/api/users", tags=["users"])
 app.include_router(events.router, prefix="/api/events", tags=["events"])
 app.include_router(admin.router, prefix="/api/admin", tags=["admin"])

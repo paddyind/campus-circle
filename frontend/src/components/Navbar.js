@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { logout } from '../features/auth/authSlice';
+import { logout, selectIsWaiting } from '../features/auth/authSlice';
 import { getTenantSlug } from '../api/client';
 import TenantSwitcher from './TenantSwitcher';
 
@@ -12,6 +12,7 @@ const Navbar = () => {
   const { user, token, authCheckComplete } = useSelector((state) => state.auth);
   const { profile } = useSelector((state) => state.dashboard);
   const isAuthenticated = Boolean(token && user);
+  const isWaiting = useSelector(selectIsWaiting);
   const authLoading = Boolean(token && !authCheckComplete);
   const [isOpen, setIsOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
@@ -36,6 +37,7 @@ const Navbar = () => {
 
   // Manage sub-menu for Admin/Superadmin only
   const manageSubMenu = [
+    { name: 'Approvals', href: '/admin/approvals', icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z' },
     { name: 'Manage Users', href: '/admin/users', icon: 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z' },
     { name: 'Manage Events', href: '/admin/events', icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
     { name: 'Manage Schools', href: '/admin/schools', icon: 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m3-3h2m-6 0h-2m4 0h-2m4 0H7m0 0v-2h14v2' },
@@ -65,6 +67,9 @@ const Navbar = () => {
   const getNavItems = () => {
     if (!isAuthenticated) {
       return [tourItem, eventsItem, ...secondaryNavigation];
+    }
+    if (isWaiting) {
+      return [{ ...dashboardItem, name: 'My application' }, tourItem, ...secondaryNavigation.filter((i) => i.href !== '/contact')];
     }
     if (isAdmin) {
       return [dashboardItem, { name: 'Manage', subMenu: manageSubMenu }, ...secondaryNavigation];

@@ -291,18 +291,16 @@ campus-circle/
 
 ## 🏗️ Architecture
 
-CampusCircle follows a microservices architecture with the following components:
+CampusCircle runs on Docker Desktop with the database in Supabase. How it runs today and the target setup: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - **Frontend**: React SPA with Redux for state management
 - **Backend**: FastAPI REST API
-- **Database**: PostgreSQL (via Supabase or local Docker)
-- **Reverse Proxy**: Nginx (production mode)
-
-For detailed architecture information, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- **Database and sign-in**: Supabase (PostgreSQL)
+- **Reverse Proxy**: Nginx (only for the `prod` run mode)
 
 ## 📚 Documentation
 
-- [Architecture Documentation](docs/ARCHITECTURE.md) - System architecture and design
+- [Architecture Documentation](docs/ARCHITECTURE.md) - How it runs today and the target setup
 - [Database Schema](docs/DATABASE.md) - Database structure and schema details
 - [Tenants and Deployment](docs/TENANTS_AND_DEPLOYMENT.md) - Tenant model (Demo-Circle, baseline, new tenants), mobile app builds via Capacitor, deployment (Firebase, Cloud Run, free hosting)
 - [Mobile testing (Android / iOS)](docs/MOBILE_TESTING.md) - Local: `docker-manage.sh android` / `ios`. CI: validate + build APK & iOS. **If APIs/login fail on your phone:** see “Why APIs / login fail on a physical device” there (same-WiFi LAN IP or public backend hosting; same for APK and IPA).
@@ -369,8 +367,8 @@ The application uses Supabase Auth for authentication. Real users who register a
 
 ### Parent-Child Management
 
-- **Children Under 14**: Parents can add children under 14 without creating separate login accounts. These children are stored with minimal auth accounts and can be registered for events by their parents.
-- **Children 14 and Older**: Must create their own student accounts via the student registration page.
+- **Children Under 14**: Parents can add children under 14 without creating separate login accounts. The school approves each child; then the parent can register them for events.
+- **Children 14 and Older**: Sign up themselves with the join code. Under 18, a parent has to approve.
 - **API Endpoints**:
   - `GET /api/users/me/children` - Get all children for the current parent
   - `POST /api/users/me/children` - Add a child under 14 (requires parent role)

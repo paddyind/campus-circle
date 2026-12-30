@@ -3,15 +3,6 @@ from app.auth.dependencies import get_current_user
 from app.core.database import execute_query_one
 from app.core.tenant_resolution import is_super_admin
 
-def self_signup_role(user_metadata: dict | None) -> str:
-    """
-    Role for an account that isn't linked to a school yet. People write their own sign-up metadata,
-    so it may only choose between the two roles anyone can register for; admins are made by admins.
-    """
-    role = (user_metadata or {}).get("role")
-    return role if role in ("parent", "student") else "student"
-
-
 def require_school_member(user: dict = Depends(get_current_user)) -> str:
     """
     Let in only people of the current school, and return their role there.
