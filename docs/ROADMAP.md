@@ -91,7 +91,7 @@ Useful on the Mac already, and needed before any move.
 
 - [ ] Own database for development, so tests never touch live data
 - [x] Automatic daily backup with event files and a restore test ([how](DATABASE.md#backup-and-restore))
-- [ ] Choose a second place for the backups (built, needs a folder and a passphrase in `.env`)
+- [x] Encrypted second copy of each backup in a synced cloud folder
 - [ ] Allowed web addresses from settings instead of fixed in the code
 - [ ] Event files can live in private Supabase Storage (switch in settings)
 - [ ] Limit on login and sign-up attempts
@@ -128,7 +128,7 @@ Move one stage when its reason comes up, not before.
 
 Rules that hold at every stage:
 
-- **No real families before stage 2.** Until then only demo people, because the Mac is not always on and its backups have no second place yet.
+- **No real families before stage 2.** Until then only demo people, because the Mac is not always on.
 - **Nothing is reachable from outside** while the demo accounts still use the public password.
 - Get legal advice on children's data before stage 2.
 

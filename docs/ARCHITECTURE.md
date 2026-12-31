@@ -36,7 +36,7 @@ flowchart LR
 | **Sign-in** | Supabase Auth. The backend asks Supabase about every login token |
 | **Database** | Supabase Postgres. Schemas `campus_circle` and `campus_bhis` (plus `_auth`), and shared tables `public.tenants`, `public.super_admins` and `public.guests` |
 | **Event files** | Docker volume `campus_circle_storage`, in folders by school and event |
-| **Backup** | Container `campus-circle-backup`: database and event files once a day, each backup test-restored. See [DATABASE.md](DATABASE.md#backup-and-restore) |
+| **Backup** | Container `campus-circle-backup`: database and event files once a day, each backup test-restored, with an encrypted copy in a synced cloud folder. See [DATABASE.md](DATABASE.md#backup-and-restore) |
 | **Secrets** | `.env` on the Mac, never in git |
 | **Checks** | GitHub Actions builds and tests every push. Nothing is deployed from there |
 
@@ -58,7 +58,7 @@ More: [AUTH_AND_REGISTRATION.md](AUTH_AND_REGISTRATION.md), [TENANTS_AND_DEPLOYM
 | Runs only while the Mac is awake, on the home Wi-Fi | Good for building and demos, not for a real school |
 | Free Supabase pauses after a week without use | Restore it in the Supabase dashboard |
 | One database for everything | Changes are tried on a throwaway copy first (`infra/demo/stack.sh`) |
-| Backups are on the same Mac until a second place is set | Set `CAMPUS_BACKUP_COPY_DIR` before real data goes in |
+| Backups run only while the Mac and Docker are on | A day without the Mac is a day without a backup |
 | The Mac talks to a database in Singapore | Most screens take 1 to 2 seconds |
 | No HTTPS between phone and Mac | Home Wi-Fi only |
 
