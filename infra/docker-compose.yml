@@ -59,6 +59,30 @@ services:
     networks:
       - obs-net
 
+  # One backup a day of the database and the event files, each one test-restored (infra/backup/backup.sh).
+  # Starts with Docker Desktop. Docker shows it as unhealthy when backups stop working.
+  backup:
+    container_name: campus-circle-backup
+    build: ./infra/backup
+    restart: unless-stopped
+    environment:
+      - TZ=${CAMPUS_TZ:-Asia/Kolkata}
+      - PGHOST=${SUPABASE_DB_HOST}
+      - PGPORT=${SUPABASE_DB_PORT:-5432}
+      - PGDATABASE=${SUPABASE_DB_NAME:-postgres}
+      - PGUSER=${SUPABASE_DB_USER}
+      - PGPASSWORD=${SUPABASE_DB_PASSWORD}
+      - PGSSLMODE=${SUPABASE_DB_SSLMODE:-prefer}
+      - PGCONNECT_TIMEOUT=30
+      - BACKUP_PASSPHRASE=${CAMPUS_BACKUP_PASSPHRASE:-}
+    volumes:
+      - campus_circle_storage:/files:ro
+      - ${CAMPUS_BACKUP_DIR:-./database/backup}:/backups
+      # Optional second place, encrypted. Not set: /copy is no folder, and the script skips it.
+      - ${CAMPUS_BACKUP_COPY_DIR:-/dev/null}:/copy
+    profiles:
+      - backup
+
   # Migrations run against SUPABASE_DB_HOST (Supabase or local db). No dependency on local db.
   migrations:
     container_name: campus-circle-migrations

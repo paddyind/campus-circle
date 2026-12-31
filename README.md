@@ -251,24 +251,15 @@ REACT_APP_API_URL=http://YOUR_IP:3101/api ./infra/scripts/docker-manage.sh andro
 
 ## 💾 Database Backup and Restore
 
-### Create Backup
+The database and event files are backed up every day while Docker runs, and each backup is test-restored.
 
 ```bash
-./infra/scripts/run.sh db backup
+./infra/scripts/docker-manage.sh backup              # status
+./infra/scripts/docker-manage.sh backup now          # make one now
+./infra/scripts/run.sh db restore <backup folder>    # put one back; replaces the current data, asks first
 ```
 
-Backups are stored in `database/backup/` and include:
-- `campus_circle` schema (all tables, indexes, constraints)
-- `campus_circle_auth` schema (authentication tables)
-- All data from both schemas
-
-### Restore from Backup
-
-```bash
-./infra/scripts/run.sh db restore <path-to-backup.sql>
-```
-
-**Warning**: This will drop and recreate the schemas. Make sure you have a backup before restoring.
+Settings, second place and details: [docs/DATABASE.md](docs/DATABASE.md#backup-and-restore).
 
 ## 📁 Project Structure
 

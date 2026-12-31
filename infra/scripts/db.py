@@ -9,7 +9,7 @@ Usage:
   ./infra/scripts/run.sh db demo-dates  # Move the demo events so they are upcoming again (demo events only).
   ./infra/scripts/run.sh db reset     # Drop app schemas, then run 001–006 (fresh DB).
   ./infra/scripts/run.sh db backup    # Dump all tenants + sign-in accounts to database/backup/ (needs Docker)
-  ./infra/scripts/run.sh db restore <path>   # Put a .dump backup back (asks first), or run a .sql file
+  ./infra/scripts/run.sh db restore <path>   # Put a daily backup folder or a .dump back (asks first), or run a .sql file
 """
 
 import os
@@ -25,6 +25,8 @@ DATABASE_DIR = PROJECT_ROOT / "database"
 BACKUPS_DIR = PROJECT_ROOT / "database" / "backup"
 # pg_dump must be at least as new as the server (Supabase runs Postgres 17).
 PG_IMAGE = "postgres:17-alpine"
+# Where the backend keeps uploaded event files (docker-compose.yml)
+FILES_VOLUME = "campus-circle_campus_circle_storage"
 # Every tenant (campus_*), the tenant registry (public) and the Supabase sign-in accounts (auth).
 BACKUP_SCHEMAS = ("campus_*", "public", "auth")
 
@@ -186,15 +188,22 @@ def _restore_list(listing):
     return "\n".join(keep) + "\n"
 
 def restore(path_arg, yes=False):
-    if not path_arg or not os.path.isfile(path_arg):
+    # A daily backup is a folder: the database and the event files together
+    files = None
+    if path_arg and os.path.isdir(path_arg):
+        files = Path(path_arg).resolve() / "files.tar.gz"
+        path_arg = os.path.join(path_arg, "database.dump")
+    if not path_arg or not os.path.isfile(path_arg) or (files and not files.is_file()):
         print("Usage: ./infra/scripts/run.sh db restore <path-to-backup> [--yes]")
         sys.exit(1)
     p = get_conn_params()
     path = Path(path_arg).resolve()
     is_dump = path.suffix == ".dump"
-    print(f"About to restore {path.name} into {p['host']}/{p['dbname']} (user {p['user']}).")
+    print(f"About to restore {path.parent.name}/{path.name} into {p['host']}/{p['dbname']} (user {p['user']}).")
     if is_dump:
         print("This REPLACES the current CampusCircle data with the backup. Sign-in accounts are not touched.")
+    if files:
+        print("Event files from the backup are put back too. Files added since then stay.")
     if not yes and input('Type "restore" to continue: ').strip() != "restore":
         print("Cancelled; nothing was changed.")
         sys.exit(1)
@@ -219,6 +228,13 @@ def restore(path_arg, yes=False):
     if code != 0:
         print("Restore failed." + (" Nothing was changed." if is_dump else ""))
         sys.exit(1)
+    if files:
+        volume = os.environ.get("CAMPUS_FILES_VOLUME") or FILES_VOLUME
+        code = subprocess.run(["docker", "run", "--rm", "-v", f"{volume}:/files", "-v", f"{files.parent}:/backup:ro",
+                               PG_IMAGE, "tar", "-C", "/files", "-xzf", "/backup/files.tar.gz"]).returncode
+        if code != 0:
+            print("The database is restored, but the event files are not. Run the same command again.")
+            sys.exit(1)
     print("Restore done.")
 
 def demo_dates():

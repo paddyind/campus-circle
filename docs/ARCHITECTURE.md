@@ -12,7 +12,7 @@ flowchart LR
     web["Web app<br/>React, port 3100"]
     api["Backend<br/>FastAPI, port 3101"]
     files[("Event files<br/>Docker volume")]
-    backup["Backup files<br/>made by hand"]
+    backup["Daily backup<br/>tested after each run"]
   end
   subgraph supabase["Supabase, Singapore, free plan"]
     auth["Sign-in accounts"]
@@ -25,6 +25,7 @@ flowchart LR
   api --> db
   api --> files
   db -.-> backup
+  files -.-> backup
 ```
 
 | Part | What it is |
@@ -35,6 +36,7 @@ flowchart LR
 | **Sign-in** | Supabase Auth. The backend asks Supabase about every login token |
 | **Database** | Supabase Postgres. Schemas `campus_circle` and `campus_bhis` (plus `_auth`), and shared tables `public.tenants`, `public.super_admins` and `public.guests` |
 | **Event files** | Docker volume `campus_circle_storage`, in folders by school and event |
+| **Backup** | Container `campus-circle-backup`: database and event files once a day, each backup test-restored. See [DATABASE.md](DATABASE.md#backup-and-restore) |
 | **Secrets** | `.env` on the Mac, never in git |
 | **Checks** | GitHub Actions builds and tests every push. Nothing is deployed from there |
 
@@ -56,7 +58,7 @@ More: [AUTH_AND_REGISTRATION.md](AUTH_AND_REGISTRATION.md), [TENANTS_AND_DEPLOYM
 | Runs only while the Mac is awake, on the home Wi-Fi | Good for building and demos, not for a real school |
 | Free Supabase pauses after a week without use | Restore it in the Supabase dashboard |
 | One database for everything | Changes are tried on a throwaway copy first (`infra/demo/stack.sh`) |
-| Backups are started by hand and don't include event files | Run `./infra/scripts/run.sh db backup` before each database change |
+| Backups are on the same Mac until a second place is set | Set `CAMPUS_BACKUP_COPY_DIR` before real data goes in |
 | The Mac talks to a database in Singapore | Most screens take 1 to 2 seconds |
 | No HTTPS between phone and Mac | Home Wi-Fi only |
 
@@ -98,7 +100,7 @@ flowchart LR
 | Event files | Docker volume | Private Supabase Storage | `backend/app/core/storage.py`, and the download route in `api/events.py` |
 | Secrets | `.env` | Secret store of the host | Nothing in the code: both arrive as environment variables |
 | Development | Same database as the app | Own database | Second Supabase project, or the local Postgres in `docker-compose.yml` |
-| Backup | By hand | Daily, with event files, kept outside Supabase | A scheduled job |
+| Backup | Daily on the Mac, with event files | The same, kept with another provider than the database | Run the same container next to the backend, and read event files from their new place |
 | Phone apps | Home Wi-Fi address | Online address with HTTPS | New build |
 
 ## Keeping the move easy

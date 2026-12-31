@@ -52,5 +52,9 @@ yarn-error.log*
 storage/
 
 # Database backups hold real people's data and this repo is public: never commit them
+database/backup/*
+!database/backup/README.md
+!database/backup/*.sql
 database/backup/backup_*
+*.tar.enc
 *.dump

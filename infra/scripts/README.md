@@ -20,8 +20,8 @@ This runs **migrate** (001→004) then **demo users** (Demo-Circle + Demo-BHIS) 
 | `./infra/scripts/run.sh db migrate` | `db.py migrate` |
 | `./infra/scripts/run.sh db demo-dates` | `db.py demo-dates` (demo events become upcoming again; other events untouched) |
 | `./infra/scripts/run.sh db reset` | `db.py reset` |
-| `./infra/scripts/run.sh db backup` | `db.py backup` (all tenants + sign-in accounts; needs Docker) |
-| `./infra/scripts/run.sh db restore <path>` | `db.py restore` (asks first) |
+| `./infra/scripts/run.sh db backup` | `db.py backup` (one `.dump` by hand, without event files; needs Docker) |
+| `./infra/scripts/run.sh db restore <path>` | `db.py restore` (a daily backup folder or a `.dump`; asks first) |
 | `./infra/scripts/run.sh setup_super_admin` | `setup_super_admin.py` |
 | `./infra/scripts/run.sh setup_tenant_users demo-bhis` | `setup_tenant_users.py demo-bhis` |
 | `./infra/scripts/run.sh infra/scripts/db.py setup` | Any script by path |
@@ -35,7 +35,8 @@ This runs **migrate** (001→004) then **demo users** (Demo-Circle + Demo-BHIS) 
 | **Full DB + users (first time)** | `./infra/scripts/run.sh db setup` | Migrate + demo users + super admin |
 | **Schema only** | `./infra/scripts/run.sh db migrate` | 001–004 in order |
 | **Fresh DB (drop & re-run)** | `./infra/scripts/run.sh db reset` | Drops app schemas, then migrate |
-| **Backup / restore** | `./infra/scripts/run.sh db backup` / `restore <path>` | Backups under `database/backup/` |
+| **Backup** | `./infra/scripts/docker-manage.sh backup` | Runs daily by itself. Shows status; also `now`, `test <name>`, `unlock <file>` |
+| **Restore** | `./infra/scripts/run.sh db restore <path>` | Asks first |
 | **Demo users (both tenants)** | `./infra/scripts/setup-test-users.sh` | Or `./infra/scripts/run.sh setup_test_users` |
 | **One tenant’s users** | `./infra/scripts/run.sh setup_tenant_users demo-bhis` | After 004 for that tenant |
 | **Super admin only** | `./infra/scripts/run.sh setup_super_admin` | After 003; env: `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` |
@@ -71,6 +72,6 @@ Order is fixed in `db.py`; do not skip or reorder.
 ## Paths and env
 
 - **.env**: Project root. Required for DB and user-setup scripts.
-- **Backups**: `database/backup/` (created by `db.py backup`).
+- **Backups**: `CAMPUS_BACKUP_DIR` in `.env`, or `database/backup/`. See [DATABASE.md](../../docs/DATABASE.md#backup-and-restore).
 
 See [TENANTS_AND_DEPLOYMENT.md](../../docs/TENANTS_AND_DEPLOYMENT.md) for tenants, super admin, and deployment.

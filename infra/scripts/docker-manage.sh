@@ -14,8 +14,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 COMPOSE_FILE="$PROJECT_ROOT/infra/docker-compose.yml"
 
-SERVICES=("nginx" "frontend" "backend" "db" "migrations")
-CONTAINER_NAMES=("campus-circle-frontend" "campus-circle-frontend-dev" "campus-circle-backend" "campus-circle-db" "campus-circle-migrations")
+SERVICES=("nginx" "frontend" "backend" "db" "migrations" "backup")
+CONTAINER_NAMES=("campus-circle-frontend" "campus-circle-frontend-dev" "campus-circle-backend" "campus-circle-db" "campus-circle-migrations" "campus-circle-backup")
 
 # Published host ports (defaults avoid clashes with other apps; override in .env)
 if [ -f "$PROJECT_ROOT/.env" ]; then
@@ -58,6 +58,7 @@ usage() {
     echo "  shell [svc]        Shell in container."
     echo "  validate           Validate docker-compose."
     echo "  migrate            Run database migrations."
+    echo "  backup [cmd]       Daily backup: status (default), now, test <name>, unlock <file>. Starts by itself with dev, run and prod."
     echo "  run                Stop all, then start dev (backend + frontend). Frontend :${CAMPUS_HOST_FRONTEND_PORT} Backend :${CAMPUS_HOST_BACKEND_PORT}"
     echo "  dev                Build + recreate backend + frontend dev. Frontend :${CAMPUS_HOST_FRONTEND_PORT} | Backend :${CAMPUS_HOST_BACKEND_PORT}"
     echo "  prod               Start backend + nginx (needs frontend/build). http://localhost"
@@ -107,6 +108,7 @@ resolve_service() {
         campus-circle-backend)     echo backend ;;
         campus-circle-db)          echo db ;;
         campus-circle-migrations)  echo migrations ;;
+        campus-circle-backup)      echo backup ;;
         *)                         echo "$arg" ;;
     esac
 }
@@ -146,9 +148,9 @@ case "${1:-}" in
         check_env
         echo -e "${BLUE}Stopping any existing containers...${NC}"
         cd "$PROJECT_ROOT"
-        docker-compose --project-name campus-circle --project-directory "$PROJECT_ROOT" --env-file "$PROJECT_ROOT/.env" -f "$COMPOSE_FILE" --profile dev --profile nginx --profile migrations --profile local-db down 2>/dev/null || true
+        docker-compose --project-name campus-circle --project-directory "$PROJECT_ROOT" --env-file "$PROJECT_ROOT/.env" -f "$COMPOSE_FILE" --profile dev --profile nginx --profile migrations --profile local-db --profile backup down 2>/dev/null || true
         echo -e "${BLUE}Starting dev stack (backend + frontend)...${NC}"
-        docker-compose --project-name campus-circle --project-directory "$PROJECT_ROOT" --env-file "$PROJECT_ROOT/.env" -f "$COMPOSE_FILE" --profile dev up -d --build --force-recreate backend frontend
+        docker-compose --project-name campus-circle --project-directory "$PROJECT_ROOT" --env-file "$PROJECT_ROOT/.env" -f "$COMPOSE_FILE" --profile dev up -d --build --force-recreate backend frontend backup
         echo -e "${GREEN}✅ App running. http://localhost:${CAMPUS_HOST_FRONTEND_PORT} | Backend http://localhost:${CAMPUS_HOST_BACKEND_PORT}${NC}"
         echo -e "${YELLOW}First time? Run migrations: $0 migrate${NC}"
         ;;
@@ -156,7 +158,7 @@ case "${1:-}" in
         check_env
         cd "$PROJECT_ROOT"
         echo -e "${BLUE}Building and starting dev stack (backend + frontend)...${NC}"
-        docker-compose --project-name campus-circle --project-directory "$PROJECT_ROOT" --env-file "$PROJECT_ROOT/.env" -f "$COMPOSE_FILE" --profile dev up -d --build --force-recreate backend frontend
+        docker-compose --project-name campus-circle --project-directory "$PROJECT_ROOT" --env-file "$PROJECT_ROOT/.env" -f "$COMPOSE_FILE" --profile dev up -d --build --force-recreate backend frontend backup
         echo -e "${GREEN}✅ Dev: Frontend http://localhost:${CAMPUS_HOST_FRONTEND_PORT} | Backend http://localhost:${CAMPUS_HOST_BACKEND_PORT} (DB = Supabase)${NC}"
         ;;
     prod)
@@ -166,21 +168,21 @@ case "${1:-}" in
             exit 1
         fi
         cd "$PROJECT_ROOT"
-        docker-compose --project-name campus-circle --project-directory "$PROJECT_ROOT" --env-file "$PROJECT_ROOT/.env" -f "$COMPOSE_FILE" --profile nginx up -d backend nginx
+        docker-compose --project-name campus-circle --project-directory "$PROJECT_ROOT" --env-file "$PROJECT_ROOT/.env" -f "$COMPOSE_FILE" --profile nginx up -d --build backend nginx backup
         echo -e "${GREEN}✅ Prod: http://localhost:${CAMPUS_HOST_NGINX_PORT} | Backend: http://localhost:${CAMPUS_HOST_BACKEND_PORT} (DB = Supabase)${NC}"
         ;;
     deploy)
         check_env
         echo -e "${BLUE}Stopping all project containers...${NC}"
         cd "$PROJECT_ROOT"
-        docker-compose --project-name campus-circle --project-directory "$PROJECT_ROOT" --env-file "$PROJECT_ROOT/.env" -f "$COMPOSE_FILE" --profile dev --profile nginx --profile migrations --profile local-db down 2>/dev/null || true
+        docker-compose --project-name campus-circle --project-directory "$PROJECT_ROOT" --env-file "$PROJECT_ROOT/.env" -f "$COMPOSE_FILE" --profile dev --profile nginx --profile migrations --profile local-db --profile backup down 2>/dev/null || true
         export REACT_APP_API_URL="${REACT_APP_API_URL:-http://localhost:${CAMPUS_HOST_NGINX_PORT}/api}"
         echo -e "${BLUE}Building frontend (REACT_APP_API_URL=$REACT_APP_API_URL)...${NC}"
         cd "$PROJECT_ROOT/frontend" && npm ci && npm run build && cd "$PROJECT_ROOT"
         echo -e "${BLUE}Building backend...${NC}"
         run_compose "build" "backend"
         echo -e "${BLUE}Starting backend + frontend (prod; nginx serves static build; DB = Supabase)...${NC}"
-        docker-compose --project-name campus-circle --project-directory "$PROJECT_ROOT" --env-file "$PROJECT_ROOT/.env" -f "$COMPOSE_FILE" --profile nginx up -d backend nginx
+        docker-compose --project-name campus-circle --project-directory "$PROJECT_ROOT" --env-file "$PROJECT_ROOT/.env" -f "$COMPOSE_FILE" --profile nginx up -d --build backend nginx backup
         echo -e "${GREEN}✅ Deployed. App: http://localhost:${CAMPUS_HOST_NGINX_PORT} | Backend: http://localhost:${CAMPUS_HOST_BACKEND_PORT}${NC}"
         echo -e "${YELLOW}If DB has no schema: ./infra/scripts/run.sh db migrate${NC}"
         echo -e "${YELLOW}Optional demo users + super admin: ./infra/scripts/run.sh db setup${NC}"
@@ -191,6 +193,12 @@ case "${1:-}" in
         docker-compose --project-name campus-circle --project-directory "$PROJECT_ROOT" --env-file "$PROJECT_ROOT/.env" -f "$COMPOSE_FILE" --profile migrations up migrations
         echo -e "${GREEN}✅ Migrations completed${NC}"
         ;;
+    backup)
+        check_env
+        docker inspect -f '{{.State.Running}}' campus-circle-backup 2>/dev/null | grep -q true || run_compose "up -d --build" backup
+        shift
+        docker exec campus-circle-backup backup "${@:-status}"
+        ;;
     stop)
         cd "$PROJECT_ROOT"
         if [ -n "$2" ]; then
@@ -198,7 +206,7 @@ case "${1:-}" in
             validate_service "$svc"
             docker-compose --project-name campus-circle --project-directory "$PROJECT_ROOT" --env-file "$PROJECT_ROOT/.env" -f "$COMPOSE_FILE" stop "$svc"
         else
-            docker-compose --project-name campus-circle --project-directory "$PROJECT_ROOT" --env-file "$PROJECT_ROOT/.env" -f "$COMPOSE_FILE" --profile dev --profile nginx --profile migrations --profile local-db down
+            docker-compose --project-name campus-circle --project-directory "$PROJECT_ROOT" --env-file "$PROJECT_ROOT/.env" -f "$COMPOSE_FILE" --profile dev --profile nginx --profile migrations --profile local-db --profile backup down
             echo -e "${GREEN}✅ All containers stopped${NC}"
         fi
         ;;

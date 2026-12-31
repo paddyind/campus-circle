@@ -163,23 +163,35 @@ To create test users:
 
 ## Backup and Restore
 
-Both commands read credentials from `.env` and run the Postgres tools from Docker, so Docker must be running and nothing else needs installing.
+A backup is made every day by the container `campus-circle-backup`. It starts with `docker-manage.sh dev`, `run` or `prod`, and again by itself when Docker Desktop starts. It works by date, so a Mac that was asleep catches up when it wakes. A failed backup is tried again every half hour.
 
 ```bash
-# Create a backup (writes database/backup/backup_YYYYMMDD_HHMMSS.dump)
-./infra/scripts/run.sh db backup
+./infra/scripts/docker-manage.sh backup              # last good backup, what is in it, last error
+./infra/scripts/docker-manage.sh backup now          # make one now, for example before a database change
+./infra/scripts/docker-manage.sh backup test 2026-12-30_230448   # check an older one again
 
-# Put a backup back (asks you to type "restore" first; --yes skips the question)
-./infra/scripts/run.sh db restore database/backup/backup_20261229_120000.dump
+# Put one back (asks you to type "restore" first; --yes skips the question)
+./infra/scripts/run.sh db restore <backup folder>/2026-12-30_230448
 ```
 
-- **What is saved:** every tenant (`campus_*` schemas), the `public` schema (tenant registry, super admins) and the Supabase sign-in accounts (`auth`).
-- **What is restored:** the `campus_*` and `public` data, replacing what is there. It is all or nothing: if any step fails, the database stays as it was. Sign-in accounts are in the file but are **not** put back, because Supabase manages that schema; if the accounts themselves are lost (e.g. a new Supabase project), they have to be recovered from the file by hand first, as the app's users refer to them.
+| Question | Answer |
+|---|---|
+| **What is saved** | Every school (`campus_*` schemas), the shared tables (`public`), the Supabase sign-in accounts (`auth`) and the uploaded event files. The library app shares the same database, so its `public` tables are included |
+| **How it is checked** | Each backup is restored into a throwaway database inside the container, and the event files are compared with the list in the database. A backup that can't be restored is not kept |
+| **How I know it works** | Docker Desktop shows the container as unhealthy when there was no good backup for 36 hours. `docker-manage.sh backup` shows the reason |
+| **How long they are kept** | 14 days, and the first of each month for 6 months. Backups made by hand (`backup_*.dump`) are never deleted |
+| **Where** | `CAMPUS_BACKUP_DIR` in `.env`, or `database/backup/` |
+
+**Second place.** Without one, a broken or lost Mac takes the backups with it. Set `CAMPUS_BACKUP_COPY_DIR` (another disk, or a folder that syncs to a cloud) and `CAMPUS_BACKUP_PASSPHRASE` in `.env`, then run `docker-manage.sh start backup`. Copies there are encrypted. Keep the passphrase in a password manager too: without it nobody can open them. To use a copy, run `docker-manage.sh backup unlock <file name>`, which puts the folder back with the other backups.
+
+Good to know:
+
+- **What is restored:** the `campus_*` and `public` data, replacing what is there. The database part is all or nothing: if a step fails, it stays as it was. Event files are added back; files uploaded since then stay.
+- **Sign-in accounts** are in the backup but are **not** put back, because Supabase manages that schema. If the accounts themselves are lost (for example in a new Supabase project), they have to be recovered from the file by hand first, as the app's users refer to them.
 - **Not restored:** custom database permissions (grants). Row-level security rules are restored.
-- **Uploaded event files** live in the storage volume, not the database, and are not part of the backup.
-- **Keep backups private.** They hold personal data and password hashes. This repository is public; git ignores `backup_*` and `*.dump`. To store them elsewhere, set `CAMPUS_BACKUP_DIR` in `.env`.
-- A plain `.sql` file can also be passed to `restore`; it is run as is.
-- **Free Supabase projects pause when idle.** If backup or login reports that the database can't be reached, resume the project in the Supabase dashboard.
+- **Keep backups private.** They hold personal data and password hashes, and this repository is public. Git ignores them.
+- **Free Supabase projects pause when idle.** If backup or login can't reach the database, resume the project in the Supabase dashboard.
+- `run.sh db backup` still writes a single `.dump` file of the database, without event files. `restore` also takes such a file, or a plain `.sql` file, which is run as is.
 
 ## Indexes
 

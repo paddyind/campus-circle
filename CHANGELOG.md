@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Daily backup:** the container `campus-circle-backup` saves the database and event files once a day, restores each backup into a throwaway database to prove it works, and keeps 14 days plus 6 months. Optional encrypted copy in a second place. `docker-manage.sh backup` shows the status, and `db restore` takes a backup folder. See `docs/DATABASE.md`.
 - **Inter-school events:** an organizer can open an event to other schools and set who can take part (age, grade, deadline, places for each school, invited schools). Visitors see a short notice under Open events. Parents apply from their own school's account or with a guest account, and the organizer approves every guest under Manage → Approvals. The rules also hold for the school's own members, whose registrations can need approval too. See `docs/INTER_SCHOOL_EVENTS.md`. Needs `database/006_inter_school_events.sql`.
 - **Tour:** a video about taking part in another school's event.
 - **Approval to join:** people sign up with their school's join code and wait until an admin approves them under Manage → Approvals. The admin sees age, school and grade, ticks what was checked outside the app, and can ask a question. Every decision is kept with name and time. Students under 18 also need a parent's approval. Existing people stay approved. Needs `database/005_membership_approval.sql`.
