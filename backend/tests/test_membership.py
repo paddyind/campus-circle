@@ -96,8 +96,9 @@ class ExistingAccountTest(unittest.TestCase):
     TAKEN = Mock(status_code=422, json=lambda: {"error_code": "email_exists"})
 
     def sign_up(self, login):
-        with patch("app.core.accounts.requests.post", side_effect=[self.TAKEN, login]):
-            return create_or_confirm_account("someone@example.com", "password", "Some One")
+        with patch("app.core.accounts.requests.post", side_effect=[self.TAKEN, login]), \
+                patch("app.core.attempts._take", return_value=0), patch("app.core.attempts._forget"):
+            return create_or_confirm_account("someone@example.com", "password", "Some One", "192.0.2.1")
 
     def test_needs_the_right_password(self):
         with self.assertRaises(HTTPException) as e:

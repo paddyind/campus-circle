@@ -1,8 +1,9 @@
 """Joining a school: sign-up with the school's code, the person's own application, and a parent's approval."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.auth.dependencies import get_current_user
 from app.core.accounts import create_or_confirm_account
+from app.core.attempts import client_address, code_try, sign_up_try
 from app.core.config import ALLOWED_EMAIL_DOMAINS
 from app.core.database import execute_query, execute_query_one, execute_query_one_public, execute_query_public, transaction
 from app.core.membership import ADULT_AGE, OWN_LOGIN_AGE, age_on, clean_join_code
@@ -12,15 +13,16 @@ from app.schemas import ApplicationUpdate, ConsentAnswer, GuestCreate, ParentCre
 router = APIRouter()
 
 
-def school_for_code(code: str) -> dict:
+def school_for_code(code: str, address: str) -> dict:
     """The tenant this code belongs to; the rest of the request then works in that school."""
     code = clean_join_code(code)
-    tenant = execute_query_one_public(
-        "SELECT id, name, slug, schema_app, schema_auth, is_internal, settings FROM public.tenants WHERE join_code = %s",
-        (code,),
-    ) if code else None
-    if not tenant:
-        raise HTTPException(status_code=404, detail="This join code isn't valid. Please check it with your school.")
+    with code_try(address):
+        tenant = execute_query_one_public(
+            "SELECT id, name, slug, schema_app, schema_auth, is_internal, settings FROM public.tenants WHERE join_code = %s",
+            (code,),
+        ) if code else None
+        if not tenant:
+            raise HTTPException(status_code=404, detail="This join code isn't valid. Please check it with your school.")
     set_current_tenant(dict(tenant))
     return dict(tenant)
 
@@ -60,17 +62,18 @@ def check_student(dob, parent_email: str | None, own_email: str) -> None:
 
 
 @router.get("/register/school")
-def look_up_code(code: str):
+def look_up_code(code: str, request: Request):
     """Name, schools and grades for a join code, so the sign-up form can show them."""
-    tenant = school_for_code(code)
+    tenant = school_for_code(code, client_address(request))
     return {"name": tenant["name"], "schools": schools_and_grades()}
 
 
-def _sign_up(user_data) -> str:
+def _sign_up(user_data, address: str) -> str:
     """The person's sign-in id; the caller adds the membership and profile."""
     if ALLOWED_EMAIL_DOMAINS and user_data.email.split("@")[1].lower() not in ALLOWED_EMAIL_DOMAINS:
         raise HTTPException(status_code=400, detail=f"Please use an email from: {', '.join(ALLOWED_EMAIL_DOMAINS)}")
-    user_id = create_or_confirm_account(user_data.email, user_data.password, user_data.full_name)
+    with sign_up_try(address):
+        user_id = create_or_confirm_account(user_data.email, user_data.password, user_data.full_name, address)
     if execute_query_one("SELECT 1 FROM campus_circle.users WHERE id = %s", (user_id,)):
         raise HTTPException(status_code=400, detail="You already signed up for this school. Please log in.")
     return user_id
@@ -83,9 +86,9 @@ def _add_user(run, user_id: str, email: str, role: str) -> None:
 
 
 @router.post("/register/parent", status_code=201)
-def register_parent(user_data: ParentCreate):
-    school_for_code(user_data.join_code)
-    user_id = _sign_up(user_data)
+def register_parent(user_data: ParentCreate, request: Request):
+    school_for_code(user_data.join_code, client_address(request))
+    user_id = _sign_up(user_data, client_address(request))
     with transaction() as run:
         _add_user(run, user_id, user_data.email, "parent")
         run("""INSERT INTO campus_circle.parents (id, email, full_name, phone) VALUES (%s, %s, %s, %s)
@@ -95,11 +98,11 @@ def register_parent(user_data: ParentCreate):
 
 
 @router.post("/register/student", status_code=201)
-def register_student(user_data: StudentCreate):
-    school_for_code(user_data.join_code)
+def register_student(user_data: StudentCreate, request: Request):
+    school_for_code(user_data.join_code, client_address(request))
     check_student(user_data.dob, user_data.parent_email, user_data.email)
     check_grade(user_data.school_id, user_data.class_id)
-    user_id = _sign_up(user_data)
+    user_id = _sign_up(user_data, client_address(request))
     with transaction() as run:
         _add_user(run, user_id, user_data.email, "student")
         run("""INSERT INTO campus_circle.students
@@ -121,9 +124,11 @@ def guest_profile(user_id: str) -> dict | None:
 
 
 @router.post("/register/guest", status_code=201)
-def register_guest(user_data: GuestCreate):
+def register_guest(user_data: GuestCreate, request: Request):
     """No join code and no approval: a guest account opens nothing except applying for open events."""
-    user_id = create_or_confirm_account(user_data.email, user_data.password, user_data.full_name)
+    address = client_address(request)
+    with sign_up_try(address, guest=True):
+        user_id = create_or_confirm_account(user_data.email, user_data.password, user_data.full_name, address)
     execute_query_public(
         """INSERT INTO public.guests (id, email, full_name, phone) VALUES (%s, %s, %s, %s)
            ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, full_name = EXCLUDED.full_name, phone = EXCLUDED.phone""",

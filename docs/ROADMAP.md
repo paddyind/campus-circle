@@ -94,7 +94,7 @@ Useful on the Mac already, and needed before any move.
 - [x] Encrypted second copy of each backup in a synced cloud folder
 - [ ] Allowed web addresses from settings instead of fixed in the code
 - [ ] Event files can live in private Supabase Storage (switch in settings)
-- [ ] Limit on login and sign-up attempts
+- [x] Limit on login and sign-up attempts ([numbers](AUTH_AND_REGISTRATION.md#limits-on-tries))
 - [ ] Delete the details of guests a fixed time after the event
 - [ ] Demo accounts: own passwords, and the Help page no longer shows an admin login
 

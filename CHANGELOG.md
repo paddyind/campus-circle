@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Android icon and splash:** CampusCircle's own (open book in a circle, indigo to purple) instead of Capacitor's defaults, including a themed icon for Android 13+. Redraw with `frontend/scripts/make-icons.py`.
 
 ### Security
+- **Login and sign-up limits:** after 5 wrong passwords a person waits 15 minutes. Guessing join codes, trying many emails and mass sign-ups are limited too. See `docs/AUTH_AND_REGISTRATION.md`. Needs `database/007_attempt_limits.sql`.
 - **Accounts:** signing up with an email that already has an account needs that account's password. Before, anyone could link someone else's account to a school. Students can no longer attach themselves to any parent by id.
 - **Events:** events, schools and event files need a login, and only people of that school (or a super admin) can see them. Before, anyone could read either school's events. The home page asks visitors to log in.
 - **Roles:** an account's own sign-up data can no longer make it an admin; on first login it can only become a parent or student.

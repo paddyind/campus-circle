@@ -1,10 +1,11 @@
 import psycopg2
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Request
 from typing import Optional
 from app.schemas import UserLogin, UserProfile, Event, EventRegistration, ProfileUpdate, ContactSubmission, ContactSubmissionResponse, ChildCreate, ChildUpdate, EventRegistrationRequest
+from app.core.attempts import client_address, password_try
 from app.core.database import execute_query_one, execute_query, transaction, user_exists_in_schema
 from app.core.tenant_resolution import is_super_admin, get_all_tenants
-from app.core.service_errors import SERVICE_UNAVAILABLE_MESSAGE, is_service_unavailable
+from app.core.service_errors import SERVICE_UNAVAILABLE_MESSAGE, TOO_MANY_MESSAGE, is_service_unavailable
 from app.auth.dependencies import get_current_user
 from app.api.applications import apply_as_member
 from app.api.events import EVENT_SQL, _event_to_response
@@ -15,7 +16,19 @@ router = APIRouter()
 
 
 @router.post("/login")
-async def login(credentials: UserLogin):
+def login(credentials: UserLogin, request: Request):
+    with password_try(credentials.email, client_address(request)):
+        session = _check_password(credentials)
+    # An account alone is not enough: people join a school with its code (api/membership.py).
+    user_id = session.user.id
+    if not is_super_admin(user_id) and not any(user_exists_in_schema(x["schema_app"], user_id) for x in get_all_tenants()) \
+            and not guest_profile(user_id):
+        raise HTTPException(status_code=403, detail="Your account isn't part of a school yet. Please sign up with your school's join code.")
+    return {"access_token": session.access_token, "token_type": "bearer"}
+
+
+def _check_password(credentials: UserLogin):
+    """The Supabase session, or an HTTPException."""
     try:
         # Sign in with Supabase Auth - use anon key for user authentication
         from app.core.config import SUPABASE_URL, SUPABASE_ANON_KEY
@@ -43,7 +56,9 @@ async def login(credentials: UserLogin):
 
             if is_service_unavailable(e):
                 raise HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_MESSAGE)
-            
+            if getattr(e, "status", None) == 429:
+                raise HTTPException(status_code=429, detail=TOO_MANY_MESSAGE)
+
             # Check if it's an email confirmation issue
             error_msg = login_error.lower()
             if "email not confirmed" in error_msg or "not confirmed" in error_msg:
@@ -120,16 +135,7 @@ async def login(credentials: UserLogin):
         if not auth_response or not auth_response.session:
             raise HTTPException(status_code=401, detail="Invalid login credentials")
 
-        # An account alone is not enough: people join a school with its code (api/membership.py).
-        user_id = auth_response.user.id
-        if not is_super_admin(user_id) and not any(user_exists_in_schema(x["schema_app"], user_id) for x in get_all_tenants()) \
-                and not guest_profile(user_id):
-            raise HTTPException(status_code=403, detail="Your account isn't part of a school yet. Please sign up with your school's join code.")
-
-        return {
-            "access_token": auth_response.session.access_token,
-            "token_type": "bearer"
-        }
+        return auth_response.session
     except HTTPException:
         raise
     except Exception as e:

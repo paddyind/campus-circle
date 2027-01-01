@@ -1,10 +1,14 @@
 import os
+
+import psycopg2
 from fastapi import FastAPI, Depends
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.auth.middleware import AuthMiddleware
 from app.auth.tenant_middleware import TenantMiddleware
 from app.auth.dependencies import get_current_user
 from app.auth.roles import RoleChecker
+from app.core.service_errors import SERVICE_UNAVAILABLE_MESSAGE
 from app.api import applications, approvals, users, events, admin, membership, open_events, tenants
 
 app = FastAPI(redirect_slashes=False)
@@ -46,6 +50,11 @@ app.include_router(users.router, prefix="/api/users", tags=["users"])
 app.include_router(events.router, prefix="/api/events", tags=["events"])
 app.include_router(admin.router, prefix="/api/admin", tags=["admin"])
 app.include_router(tenants.router, prefix="/api/tenants", tags=["tenants"])
+
+@app.exception_handler(psycopg2.OperationalError)
+def database_unreachable(_, __):
+    return JSONResponse({"detail": SERVICE_UNAVAILABLE_MESSAGE}, status_code=503)
+
 
 @app.get("/")
 def read_root():

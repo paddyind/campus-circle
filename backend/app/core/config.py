@@ -28,6 +28,10 @@ if ALLOWED_EMAIL_DOMAINS:
 else:
     ALLOWED_EMAIL_DOMAINS = []
 
+# How many of our own proxies stand in front of the backend (nginx, a host's load balancer). They report the
+# caller's address in X-Forwarded-For; with 0 that header is ignored, because anyone could write it.
+TRUSTED_PROXIES = int(os.environ.get("TRUSTED_PROXIES", "").strip() or 0)
+
 # Local storage for event resources (tenant/event-scoped). Use absolute or relative path.
 # Default: ./storage in project root. For Docker, use a volume mount, e.g. /app/storage.
 STORAGE_BASE_PATH = os.environ.get("STORAGE_BASE_PATH", "").strip() or None

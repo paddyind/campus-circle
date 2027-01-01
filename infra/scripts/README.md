@@ -10,7 +10,7 @@ After cloning and configuring `.env`:
 ./infra/scripts/run.sh db setup
 ```
 
-This runs **migrate** (001→004) then **demo users** (Demo-Circle + Demo-BHIS) and **super admin**. One command for a full demo-ready DB.
+This runs **migrate** (001→007) then **demo users** (Demo-Circle + Demo-BHIS) and **super admin**. One command for a full demo-ready DB.
 
 ## Runner script (use this for Python)
 
@@ -67,6 +67,7 @@ The videos on `/tour` are filmed by a script, against a private throwaway backen
 | 004_event_resources_and_features.sql | `event_resources` table (both schemas), tenant feature flags |
 | 005_membership_approval.sql | Join codes, approval status, parent consent, approval history |
 | 006_inter_school_events.sql | Event rules, applications from other schools, guest accounts (`public.guests`) |
+| 007_attempt_limits.sql | Limits on tries to log in and sign up (`public.attempts`) |
 
 Order is fixed in `db.py`; do not skip or reorder.
 

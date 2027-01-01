@@ -9,6 +9,9 @@ SERVICE_UNAVAILABLE_MESSAGE = (
     "dashboard whether the project is paused; otherwise please try again later."
 )
 
+# Supabase has its own limit, for all logins together
+TOO_MANY_MESSAGE = "Too many people are signing in right now. Please try again in a few minutes."
+
 _UNREACHABLE = (
     httpx.TransportError,
     psycopg2.OperationalError,

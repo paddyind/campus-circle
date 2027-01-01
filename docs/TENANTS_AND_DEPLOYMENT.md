@@ -12,7 +12,7 @@ From project root, with `.env` configured for your DB:
    ```bash
    ./infra/scripts/run.sh db setup
    ```
-   This uses the project’s `.venv` and `backend/requirements.txt` (created automatically if missing), runs migrations 001→005, then demo users (Demo-Circle + Demo-BHIS) and super admin.
+   This uses the project’s `.venv` and `backend/requirements.txt` (created automatically if missing), runs migrations 001→007, then demo users (Demo-Circle + Demo-BHIS) and super admin.
 
 2. **Or step by step:**  
    `./infra/scripts/run.sh db migrate` → then `./infra/scripts/run.sh setup_test_users` and `./infra/scripts/run.sh setup_super_admin` (or use `run.sh db setup` to do all at once).
@@ -153,6 +153,7 @@ Demo-Circle admins manage **only the Demo-Circle tenant** (users, schools, event
 | `database/004_event_resources_and_features.sql` | Creates `event_resources` table (both schemas) and tenant feature flags. Run after 003. |
 | `database/005_membership_approval.sql` | Join codes, approval status, parent consent and approval history, for every tenant. Run after 004. |
 | `database/006_inter_school_events.sql` | Event rules, `event_applications` for every tenant, and `public.guests`. Run after 005. |
+| `database/007_attempt_limits.sql` | `public.attempts`: counts tries to log in, sign up and guess join codes. |
 | `infra/scripts/run.sh setup_test_users` | Demo users for **Demo-Circle** and **Demo-BHIS** in Supabase Auth and per-tenant auth/app schemas. Run **after** migrations (003 for BHIS). |
 | `infra/scripts/setup_tenant_users.py <slug>` | Create/sync users for **one tenant** only (e.g. `demo-bhis`). Use after migrations so that tenant’s auth schema exists; ensures users appear in e.g. `campus_bhis_auth.users`. |
 
