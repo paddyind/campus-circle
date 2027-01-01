@@ -161,6 +161,29 @@ To create test users:
    - Create a new user
    - Then insert corresponding records in `campus_circle.users` and profile tables
 
+## Development database (sandbox)
+
+A second, complete copy of CampusCircle for building and testing. It has its own Postgres, the same sign-in service Supabase runs, its own event files and made-up people. It never uses the connection details in `.env`, so it can't reach the live data.
+
+```bash
+./infra/scripts/sandbox.sh up          # http://localhost:3130, a yellow "Sandbox" label marks it
+./infra/scripts/sandbox.sh stop        # its data stays
+./infra/scripts/sandbox.sh fresh       # throw its data away and start over
+./infra/scripts/sandbox.sh db migrate  # any db.py command, on the sandbox
+```
+
+| | Live | Sandbox |
+|---|---|---|
+| Web app | http://localhost:3100 | http://localhost:3130 |
+| Backend | http://localhost:3101 | http://localhost:3131 (reloads when code changes) |
+| Database | Supabase, from `.env` | Local, port 3133 |
+| Super admin | `SUPER_ADMIN_PASSWORD` in `.env` | `superadmin@campuscircle.com` / `sandbox-password` |
+| Reachable from | Home Wi-Fi | This computer only |
+
+**Changing the database:** write the new `.sql` file, add it to the list in `infra/scripts/db.py`, run it on the sandbox and test there. Then make a backup and run it on the live database with `run.sh db migrate`.
+
+Both copies run the code in this folder. The live web app picks up a saved file at once; the live backend does so after a restart.
+
 ## Backup and Restore
 
 A backup is made every day by the container `campus-circle-backup`. It starts with `docker-manage.sh dev`, `run` or `prod`, and again by itself when Docker Desktop starts. It works by date, so a Mac that was asleep catches up when it wakes. A failed backup is tried again every half hour.

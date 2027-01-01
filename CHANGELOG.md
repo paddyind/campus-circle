@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Sandbox:** `sandbox.sh up` starts a complete development copy on http://localhost:3130 with its own database, sign-in service and files, apart from the live data. `db reset` now asks before deleting a database that is not local. See `docs/DATABASE.md`.
 - **Daily backup:** the container `campus-circle-backup` saves the database and event files once a day, restores each backup into a throwaway database to prove it works, and keeps 14 days plus 6 months. Optional encrypted copy in a second place. `docker-manage.sh backup` shows the status, and `db restore` takes a backup folder. See `docs/DATABASE.md`.
 - **Inter-school events:** an organizer can open an event to other schools and set who can take part (age, grade, deadline, places for each school, invited schools). Visitors see a short notice under Open events. Parents apply from their own school's account or with a guest account, and the organizer approves every guest under Manage → Approvals. The rules also hold for the school's own members, whose registrations can need approval too. See `docs/INTER_SCHOOL_EVENTS.md`. Needs `database/006_inter_school_events.sql`.
 - **Tour:** a video about taking part in another school's event.

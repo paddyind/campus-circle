@@ -89,7 +89,7 @@ Left for later: a teacher registers a whole team, results, certificates.
 
 Useful on the Mac already, and needed before any move.
 
-- [ ] Own database for development, so tests never touch live data
+- [x] Own database for development, so tests never touch live data ([how](DATABASE.md#development-database-sandbox))
 - [x] Automatic daily backup with event files and a restore test ([how](DATABASE.md#backup-and-restore))
 - [x] Encrypted second copy of each backup in a synced cloud folder
 - [ ] Allowed web addresses from settings instead of fixed in the code

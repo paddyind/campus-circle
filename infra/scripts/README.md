@@ -34,7 +34,8 @@ This runs **migrate** (001→004) then **demo users** (Demo-Circle + Demo-BHIS) 
 |---------------|---------|--------|
 | **Full DB + users (first time)** | `./infra/scripts/run.sh db setup` | Migrate + demo users + super admin |
 | **Schema only** | `./infra/scripts/run.sh db migrate` | 001–004 in order |
-| **Fresh DB (drop & re-run)** | `./infra/scripts/run.sh db reset` | Drops app schemas, then migrate |
+| **Development copy** | `./infra/scripts/sandbox.sh up` | Own database and demo people on http://localhost:3130. Also `stop`, `fresh`, `db <command>` |
+| **Fresh DB (drop & re-run)** | `./infra/scripts/run.sh db reset` | Deletes every school's data, then migrate. Asks first unless the database is local |
 | **Backup** | `./infra/scripts/docker-manage.sh backup` | Runs daily by itself. Shows status; also `now`, `test <name>`, `unlock <file>` |
 | **Restore** | `./infra/scripts/run.sh db restore <path>` | Asks first |
 | **Demo users (both tenants)** | `./infra/scripts/setup-test-users.sh` | Or `./infra/scripts/run.sh setup_test_users` |

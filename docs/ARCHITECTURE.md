@@ -57,7 +57,7 @@ More: [AUTH_AND_REGISTRATION.md](AUTH_AND_REGISTRATION.md), [TENANTS_AND_DEPLOYM
 |---|---|
 | Runs only while the Mac is awake, on the home Wi-Fi | Good for building and demos, not for a real school |
 | Free Supabase pauses after a week without use | Restore it in the Supabase dashboard |
-| One database for everything | Changes are tried on a throwaway copy first (`infra/demo/stack.sh`) |
+| Live app and development share one folder of code | Saved web code shows up in the live app at once, even though the data is separate ([sandbox](DATABASE.md#development-database-sandbox)) |
 | Backups run only while the Mac and Docker are on | A day without the Mac is a day without a backup |
 | The Mac talks to a database in Singapore | Most screens take 1 to 2 seconds |
 | No HTTPS between phone and Mac | Home Wi-Fi only |
@@ -99,7 +99,7 @@ flowchart LR
 | Database and sign-in | Supabase free | Supabase paid | Nothing in the code |
 | Event files | Docker volume | Private Supabase Storage | `backend/app/core/storage.py`, and the download route in `api/events.py` |
 | Secrets | `.env` | Secret store of the host | Nothing in the code: both arrive as environment variables |
-| Development | Same database as the app | Own database | Second Supabase project, or the local Postgres in `docker-compose.yml` |
+| Development | Own database on the Mac (sandbox) | The same | Nothing |
 | Backup | Daily on the Mac, with event files | The same, kept with another provider than the database | Run the same container next to the backend, and read event files from their new place |
 | Phone apps | Home Wi-Fi address | Online address with HTTPS | New build |
 

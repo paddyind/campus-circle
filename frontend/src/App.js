@@ -358,6 +358,12 @@ function App() {
         </Suspense>
         </main>
         <Footer />
+        {/* Set only by infra/sandbox, so the development copy can't be mistaken for the live app */}
+        {process.env.REACT_APP_ENV_LABEL && (
+          <div className="fixed bottom-0 left-0 z-50 bg-yellow-400 text-black text-sm font-semibold px-3 py-1 pointer-events-none">
+            {process.env.REACT_APP_ENV_LABEL}: not the live app
+          </div>
+        )}
       </div>
     </Router>
   );

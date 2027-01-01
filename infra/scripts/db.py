@@ -112,6 +112,11 @@ def migrate():
 def reset():
     psycopg2 = _require_psycopg2()
     p = get_conn_params()
+    if p["host"] not in ("localhost", "127.0.0.1"):
+        print(f"This DELETES every school's data in {p['host']}. For development use ./infra/scripts/sandbox.sh fresh instead.")
+        if input('Type "delete everything" to continue: ').strip() != "delete everything":
+            print("Cancelled; nothing was changed.")
+            sys.exit(1)
     print(f"Connecting to {p['host']}:{p['port']}/{p['dbname']}...")
     conn = psycopg2.connect(**p)
     try:
